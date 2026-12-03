@@ -422,8 +422,8 @@
     if (garageModel) { garageScene.remove(garageModel); garageModel = null; }
     const spec = G.CARS[index];
     garageModel = G.buildCar(spec, G.paintMat(spec.colors[0][1]), true).root;
-    garageModel.scale.setScalar(1.12); garageScene.add(garageModel);
-    garageCamera.position.set(spec.L * 1.18, spec.L * 0.55, spec.L * 1.55);
+    garageModel.scale.setScalar(1.35); garageScene.add(garageModel);
+    garageCamera.position.set(spec.L * 1.02, spec.L * 0.46, spec.L * 1.32);
     garageCamera.lookAt(0, 0.78, 0);
     const stage = $('garageStage'), w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
     garageRenderer.setSize(w, h, false); garageCamera.aspect = w / h; garageCamera.updateProjectionMatrix();
