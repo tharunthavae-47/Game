@@ -24,8 +24,8 @@
       top: [[-2.38, 0.8], [-2.36, 1.0], [-2.28, 1.1], [-2.1, 1.14], [-1.6, 1.155], [-0.9, 1.15], [0.2, 1.12], [0.9, 1.08], [1.5, 1.02], [1.95, 0.96], [2.22, 0.9], [2.33, 0.8], [2.38, 0.62]],
       bottom: [[-2.38, 0.5], [-2.25, 0.34], [-1.9, 0.27], [1.9, 0.26], [2.25, 0.3], [2.38, 0.42]],
       cab: { x0: -1.95, x1: 1.0, roof: [[-1.95, 1.15], [-1.7, 1.28], [-1.3, 1.45], [-0.8, 1.57], [-0.3, 1.615], [0.2, 1.61], [0.55, 1.5], [1.0, 1.1]], tR0: 0.29, tR1: 0.78, tC: 0.32, kink: 0.1, tA: 0.78, tB: 0.55 },
-      grille: { y: 0.71, w: 0.25, h: 0.25, gap: 0.15, chrome: false },
-      head: { y: 0.84, z: 0.66, w: 0.4, h: 0.11 }, tail: { y: 1.0, z: 0.66 },
+      grille: { y: 0.71, w: 0.31, h: 0.29, gap: 0.19, chrome: false },
+      head: { y: 0.84, z: 0.69, w: 0.43, h: 0.12 }, tail: { y: 1.0, z: 0.66 },
       plateF: 0.47, plateR: 0.86, exhaust: [[0.5, 0.36], [0.63, 0.36]], wheel: 'black', caliper: 0x1c4fd8,
       colors: [['Toronto-Rot', 0xa3121b], ['Marina-Bay-Blau', 0x1a3f8f], ['Donington-Grau', 0x5c6166], ['Saphirschwarz', 0x0b0d12]],
       phys: { acc: 10.6, vmax: 79, grip: 9.6, hbGrip: 1.7, steer: 0.56, yawK: 0.92 },
@@ -498,6 +498,36 @@
         }
         const skirt = new T.Mesh(new T.BoxGeometry(S.wb - 2 * S.R - 0.2, 0.1, 0.03), m.gloss);
         const sx = (S.xF + M.xR) / 2, sy = M.bot(sx) + 0.08; skirt.position.set(sx, sy, sgn * (M.surfZ(sx, sy) - 0.005)); body.add(skirt);
+      }
+      // F98 X4 M Competition: sporty fender gills, deeper side skirts,
+      // a pronounced coupe roof spoiler and a sculpted rear diffuser.
+      if (S.id === 'f98') {
+        for (const sgn of [-1, 1]) {
+          const vx = S.xF - 0.28, vy = 0.82, vz = sgn * (M.surfZ(vx, vy) + 0.014);
+          const vent = new T.Mesh(new T.BoxGeometry(0.30, 0.115, 0.025), m.gloss);
+          vent.position.set(vx, vy, vz); body.add(vent);
+          for (let k = -1; k <= 1; k++) {
+            const fin = new T.Mesh(new T.BoxGeometry(0.19, 0.012, 0.012), m.darkChrome);
+            fin.position.set(vx, vy + k * 0.031, vz + sgn * 0.015); fin.rotation.z = -0.08; body.add(fin);
+          }
+          const blade = new T.Mesh(new T.BoxGeometry(0.22, 0.035, 0.075), m.black);
+          const bx = (S.xF + M.xR) / 2;
+          blade.position.set(bx, M.bot(bx) + 0.045, sgn * (M.surfZ(bx, M.bot(bx) + 0.045) + 0.012)); body.add(blade);
+        }
+        const spoilerX = S.cab.x0 - 0.12;
+        const spoilerY = M.top(spoilerX) + 0.07;
+        const spoiler = new T.Mesh(new T.BoxGeometry(0.16, 0.055, S.W * 0.82), m.black);
+        spoiler.position.set(spoilerX, spoilerY, 0); body.add(spoiler);
+        for (const sgn of [-1, 1]) {
+          const support = new T.Mesh(new T.BoxGeometry(0.10, 0.09, 0.035), m.darkChrome);
+          support.position.set(spoilerX + 0.015, spoilerY - 0.065, sgn * S.W * 0.27); body.add(support);
+        }
+        const diffuser = new T.Mesh(new T.BoxGeometry(0.13, 0.12, S.W * 0.72), m.black);
+        diffuser.position.set(-M.hl + 0.12, 0.30, 0); body.add(diffuser);
+        for (let k = -2; k <= 2; k++) {
+          const fin = new T.Mesh(new T.BoxGeometry(0.22, 0.09, 0.018), m.darkChrome);
+          fin.position.set(-M.hl + 0.16, 0.27, k * 0.24); body.add(fin);
+        }
       }
     } else {
       for (const sgn of [-1, 1]) {
