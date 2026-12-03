@@ -96,6 +96,25 @@
   .brake { background: linear-gradient(155deg, #c13d45, #5b171e); }
   .handbrake { background: linear-gradient(155deg, #b77924, #634015); }
   .touch button:active, .touch button.pressed { filter: brightness(1.35); transform: translateY(2px); }
+  #weapon { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); min-width: 230px; padding: 10px 14px; display: flex; flex-direction: column; gap: 7px; }
+  #weapon[hidden] { display: none; }
+  .weaponRow { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+  .weaponRow .label { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  #ammo { font: 700 22px 'Geist Mono', monospace; font-variant-numeric: tabular-nums; }
+  #ammo small { font-size: 13px; color: var(--muted); }
+  .ammoBar { height: 5px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
+  #ammoFill { height: 100%; background: #c9b46a; transform-origin: left; }
+  #weapon.reloading #ammoFill { background: var(--m3); }
+  #reloadText { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #weapon.reloading #reloadText { color: #ffb3b3; }
+  .gunTouch { display: none; position: fixed; z-index: 5; right: max(18px, env(safe-area-inset-right)); bottom: calc(max(12px, env(safe-area-inset-bottom)) + clamp(108px, 17vh, 136px)); flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: auto; }
+  .gunTouch .turnRow { display: flex; gap: 10px; }
+  .turnBtn { width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(145deg, rgba(74,86,54,.95), rgba(28,34,22,.96)); font-size: 22px !important; }
+  .fireBtn { width: 114px; height: 58px; border-radius: 14px; background: linear-gradient(155deg, #9a2b22, #4d120d); letter-spacing: .12em; }
+  .gunTouch button { border: 1px solid rgba(255,255,255,.3); color: #fff; font: 700 15px Geist, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; box-shadow: 0 5px 18px rgba(0,0,0,.38), inset 0 1px rgba(255,255,255,.16); }
+  .gunTouch button:active, .gunTouch button.pressed { filter: brightness(1.35); transform: translateY(2px); }
+  .help .gunHelp { display: none; }
+  body.has-turret .help .gunHelp { display: inline; }
   #rotateHint { display: none; position: fixed; z-index: 20; inset: 0; background: #080d15; color: white; align-items: center; justify-content: center; text-align: center; padding: 24px; }
   #rotateHint .rotateCard { max-width: 280px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
   #rotateHint .rotateIcon { font-size: 58px; animation: rotatePhone 1.8s ease-in-out infinite; }
@@ -106,10 +125,13 @@
     .tl { top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); min-width: 150px; padding: 8px 10px; }
     .tl #streetName { font-size: 15px; } .speedo { right: 12px; bottom: 112px; width: 145px; padding: 8px 10px; gap: 5px; }
     #kmh { font-size: 34px; } #gear { font-size: 20px; }
+    body.has-turret .gunTouch { display: flex; }
+    #weapon { bottom: auto; top: max(10px, env(safe-area-inset-top)); min-width: 190px; padding: 7px 11px; gap: 5px; }
+    #ammo { font-size: 18px; }
   }
   @media (hover: none) and (pointer: coarse) and (orientation: portrait) {
     body.game-active #rotateHint { display: flex; }
-    .touch { display: none; }
+    .touch, body.has-turret .gunTouch { display: none; }
   }
   @media (max-width: 640px) { #start { padding: 14px; } .startCard { padding: 18px; } }
 </style>
@@ -155,6 +177,19 @@
     <kbd>W A S D</kbd> fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Shift</kbd> Boost<br>
     <kbd>C</kbd> Kamera · <kbd>V</kbd> Auto wechseln · <kbd>N</kbd> Tageszeit · <kbd>G</kbd> Grafik<br>
     <kbd>M</kbd> Karte · <kbd>H</kbd> Hupe · <kbd>R</kbd> Zurück auf Strasse · <kbd>T</kbd> Ton
+    <span class="gunHelp"><br><kbd>Q</kbd> <kbd>E</kbd> Turm drehen · <kbd>F</kbd> Schiessen (gedrückt halten)</span>
+  </div>
+  <div id="weapon" class="panel" hidden>
+    <div class="weaponRow"><span class="label">MG 12,7 mm</span><span id="ammo">200<small> / 200</small></span></div>
+    <div class="ammoBar" aria-hidden="true"><div id="ammoFill"></div></div>
+    <span id="reloadText" role="status" aria-live="polite">Feuerbereit</span>
+  </div>
+  <div class="gunTouch" aria-label="Turmsteuerung">
+    <div class="turnRow">
+      <button class="turnBtn" data-key="KeyQ" aria-label="Turm nach links drehen">⟲</button>
+      <button class="turnBtn" data-key="KeyE" aria-label="Turm nach rechts drehen">⟳</button>
+    </div>
+    <button class="fireBtn" data-key="KeyF" aria-label="Schiessen, gedrückt halten">FEUER</button>
   </div>
   <div class="touch" aria-label="Mobile Fahrzeugsteuerung">
     <div class="touchGroup">
