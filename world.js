@@ -519,6 +519,33 @@
     const see = roads.find((r) => D.names[r.name] === 'Seebrücke') || roads[0];
     const a = see.pts[0], b = see.pts[1];
     out.spawn = { x: a[0] + (b[0] - a[0]) * 0.3, z: a[1] + (b[1] - a[1]) * 0.3, h: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+
+    // Startpunkte möglichst nahe an den gewünschten Bahnhöfen platzieren.
+    // Falls ein Bahnhof ausserhalb der vorhandenen Karte liegt, wird der nächste
+    // befahrbare Strassenabschnitt innerhalb der Karten-/Kollisionsgrenzen gewählt.
+    const nearestRoadSpawn = (lat, lon) => {
+      const target = G.ll(lat, lon);
+      const margin = 20;
+      let best = null;
+      for (const road of roads) {
+        for (let i = 0; i < road.pts.length - 1; i++) {
+          const p = road.pts[i], q = road.pts[i + 1];
+          const dx = q[0] - p[0], dz = q[1] - p[1];
+          const len2 = dx * dx + dz * dz;
+          const t = len2 ? G.clamp(((target[0] - p[0]) * dx + (target[1] - p[1]) * dz) / len2, 0, 1) : 0;
+          const x = p[0] + dx * t, z = p[1] + dz * t;
+          if (x < CB.x0 + margin || x > CB.x1 - margin || z < CB.z0 + margin || z > CB.z1 - margin) continue;
+          const dist2 = (x - target[0]) ** 2 + (z - target[1]) ** 2;
+          if (!best || dist2 < best.dist2) best = { x, z, h: Math.atan2(dz, dx), dist2 };
+        }
+      }
+      return best ? { x: best.x, z: best.z, h: best.h } : out.spawn;
+    };
+    out.spawns = {
+      luzern: out.spawn,
+      littau: nearestRoadSpawn(47.053061, 8.257097),
+      emmen: nearestRoadSpawn(47.07061, 8.28246),
+    };
     out.stats = { roads: roads.length, buildings: D.buildings.length };
     return out;
   };
