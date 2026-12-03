@@ -253,6 +253,9 @@
       if (innerWidth > 800) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.2, 0, innerWidth, innerHeight); else camera.clearViewOffset();
       camera.updateProjectionMatrix(); return;
     }
+    // The paused/menu camera applies a desktop view offset. Clear it whenever
+    // gameplay resumes so the follow camera frames every selected car centrally.
+    camera.clearViewOffset();
     if (camMode === 1) {
       const eye = S.eye || [0.15, S.cab.roof[3][1] - 0.18, 0];
       pc.root.localToWorld(tmpV.set(eye[0], eye[1], eye[2])); camera.position.copy(tmpV);
