@@ -91,6 +91,16 @@
     if (pc) scene.remove(pc.root);
     const S = G.CARS[carIdx];
     pc = G.buildCar(S, G.paintMat(S.colors[colorIdx][1]), true);
+    // Center the visible vehicle geometry around the physics/camera origin.
+    // Different models have slightly asymmetric accessory bounds, so do this
+    // on the visual child group and leave the root at the player's world position.
+    pc.root.updateMatrixWorld(true);
+    const playerBounds = new T.Box3().setFromObject(pc.root);
+    const playerCenter = playerBounds.getCenter(new T.Vector3());
+    if (pc.root.children[0]) {
+      pc.root.children[0].position.x -= playerCenter.x;
+      pc.root.children[0].position.z -= playerCenter.z;
+    }
     scene.add(pc.root);
     for (const sp of spots) { sp.position.set(S.L / 2 - 0.3, 0.75, sp.userData.side * 0.6); sp.target.position.set(S.L / 2 + 25, -2, sp.userData.side * 2); pc.root.add(sp); pc.root.add(sp.target); }
     $('carName').textContent = S.name;
