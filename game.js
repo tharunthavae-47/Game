@@ -400,6 +400,72 @@
     renderColors();
   }
 
+  let garageRenderer = null, garageScene = null, garageCamera = null, garageModel = null;
+  let garageFrame = 0, garageChoiceIdx = 0, garageWasRunning = false;
+  function ensureGaragePreview() {
+    if (garageRenderer) return;
+    garageRenderer = new T.WebGLRenderer({ canvas: $('garageCanvas'), antialias: true, alpha: true, powerPreference: 'low-power' });
+    garageRenderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+    garageRenderer.outputColorSpace = T.SRGBColorSpace;
+    garageRenderer.toneMapping = T.ACESFilmicToneMapping;
+    garageRenderer.toneMappingExposure = 1.15;
+    garageScene = new T.Scene();
+    garageCamera = new T.PerspectiveCamera(36, 1, 0.1, 100);
+    garageScene.add(new T.HemisphereLight(0xdceaff, 0x263244, 2.0));
+    const keyLight = new T.DirectionalLight(0xffffff, 3.2); keyLight.position.set(4, 8, 6); garageScene.add(keyLight);
+    const rimLight = new T.DirectionalLight(0x68aaff, 2.0); rimLight.position.set(-5, 3, -4); garageScene.add(rimLight);
+    const floor = new T.Mesh(new T.CircleGeometry(8, 64), new T.MeshStandardMaterial({ color: 0x182536, metalness: 0.25, roughness: 0.72 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = -0.025; garageScene.add(floor);
+  }
+  function showGarageCar(index) {
+    garageChoiceIdx = index; ensureGaragePreview();
+    if (garageModel) { garageScene.remove(garageModel); garageModel = null; }
+    const spec = G.CARS[index];
+    garageModel = G.buildCar(spec, G.paintMat(spec.colors[0][1]), true).root;
+    garageModel.scale.setScalar(1.12); garageScene.add(garageModel);
+    garageCamera.position.set(spec.L * 1.18, spec.L * 0.55, spec.L * 1.55);
+    garageCamera.lookAt(0, 0.78, 0);
+    const stage = $('garageStage'), w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
+    garageRenderer.setSize(w, h, false); garageCamera.aspect = w / h; garageCamera.updateProjectionMatrix();
+    $('garageSelected').textContent = spec.name + ' · ' + spec.info;
+    $('garageCars').querySelectorAll('.garageCar').forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
+  }
+  function renderGarage() {
+    if ($('garageModal').hidden) { garageFrame = 0; return; }
+    if (garageModel) garageModel.rotation.y += 0.006;
+    garageRenderer.render(garageScene, garageCamera);
+    garageFrame = requestAnimationFrame(renderGarage);
+  }
+  function openGarage() {
+    if (!running || !$('garageModal').hidden) return;
+    garageWasRunning = running; running = false;
+    const list = $('garageCars'); list.innerHTML = '';
+    G.CARS.forEach((spec, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'garageCar';
+      b.setAttribute('aria-pressed', String(i === carIdx));
+      const name = document.createElement('strong'); name.textContent = spec.name;
+      const info = document.createElement('span'); info.textContent = spec.info;
+      b.append(name, info); b.addEventListener('click', () => showGarageCar(i)); list.appendChild(b);
+    });
+    $('garageModal').hidden = false; showGarageCar(carIdx);
+    if (!garageFrame) garageFrame = requestAnimationFrame(renderGarage);
+  }
+  function closeGarage(applyChoice) {
+    if ($('garageModal').hidden) return;
+    if (applyChoice) {
+      carIdx = garageChoiceIdx; colorIdx = 0; makePlayer();
+      toast(G.CARS[carIdx].name, 'Fahrzeug gewechselt');
+    }
+    $('garageModal').hidden = true;
+    if (garageFrame) cancelAnimationFrame(garageFrame);
+    garageFrame = 0; running = garageWasRunning;
+  }
+  $('garageBtn').addEventListener('click', openGarage);
+  $('garageClose').addEventListener('click', () => closeGarage(false));
+  $('garageChoose').addEventListener('click', () => closeGarage(true));
+  $('garageModal').addEventListener('click', (e) => { if (e.target === $('garageModal')) closeGarage(false); });
+  addEventListener('keydown', (e) => { if (e.code === 'Escape' && !$('garageModal').hidden) closeGarage(false); });
+
   const clock = new T.Clock(); let time = 0;
   function frame() {
     requestAnimationFrame(frame);
