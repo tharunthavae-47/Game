@@ -221,8 +221,9 @@
     P.roll += (Math.atan2(hR - hL, 1.6) - P.roll) * lerp;
     const lon = (vf - P.vf) / Math.max(dt, 1e-3); P.vf = vf;
     const latA = vf * yaw;
-    P.bp += (G.clamp(lon * 0.0042, -0.045, 0.035) - P.bp) * Math.min(1, dt * 5);
-    P.br += (G.clamp(-latA * 0.0045, -0.05, 0.05) - P.br) * Math.min(1, dt * 5);
+    const soft = PH.roll || 1;
+    P.bp += (G.clamp(lon * 0.0042 * soft, -0.045 * soft, 0.035 * soft) - P.bp) * Math.min(1, dt * 5);
+    P.br += (G.clamp(-latA * 0.0045 * soft, -0.05 * soft, 0.05 * soft) - P.br) * Math.min(1, dt * 5);
     pc.root.position.set(P.x, P.y, P.z); pc.root.rotation.y = -P.h;
     pc.tilt.rotation.set(-P.roll, 0, P.pitch);
     pc.body.rotation.set(P.br, 0, P.bp);
@@ -307,11 +308,11 @@
   let rpm = 900, gear = 1;
   function updateAudioAndGear(dt) {
     const S = pc.spec, kmh = Math.abs(P.vf) * 3.6;
-    const tops = S.id === 'f98' ? [0, 58, 92, 128, 162, 196, 230, 262, 300] : [0, 62, 102, 142, 182, 222, 260];
+    const tops = S.gears || [0, 62, 102, 142, 182, 222, 260], red = S.redline || 7300;
     if (P.vf < -0.5) gear = -1; else { gear = 1; while (gear < tops.length - 1 && kmh > tops[gear]) gear++; }
     const g = Math.max(1, gear), lo = tops[g - 1], hi = tops[g];
-    const tr = kmh < 2 ? (P.throttle ? 2600 : 900) : 1100 + ((kmh - lo) / (hi - lo)) * 6100;
-    rpm += (G.clamp(tr, 850, 7300) - rpm) * Math.min(1, dt * 8);
+    const tr = kmh < 2 ? (P.throttle ? red * 0.36 : 850) : 1100 + ((kmh - lo) / (hi - lo)) * (red - 1200);
+    rpm += (G.clamp(tr, 800, red) - rpm) * Math.min(1, dt * 8);
     if (!AU) return;
     const t = AU.ctx.currentTime, f = (rpm / 60) * S.sound.pulses;
     AU.o1.frequency.setTargetAtTime(f, t, 0.03); AU.o2.frequency.setTargetAtTime(f * 0.5, t, 0.03); AU.o3.frequency.setTargetAtTime(f * 0.25, t, 0.03);
@@ -321,7 +322,7 @@
     AU.sg.gain.setTargetAtTime(Math.min(0.22, Math.max(0, P.slip - 3.5) * 0.03) * (Math.abs(P.vf) > 4 ? 1 : 0), t, 0.05);
     AU.wg.gain.setTargetAtTime(Math.min(0.08, Math.abs(P.vf) * 0.0012), t, 0.2);
     AU.hg.gain.setTargetAtTime(k('KeyH') ? 0.06 : 0, t, 0.01);
-    if (!P.throttle && rpm > 3800 && Math.abs(P.vf) > 8 && Math.random() < (S.id === 'f98' ? 0.22 : 0.08)) { AU.pg.gain.setValueAtTime(0.35, t); AU.pg.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); }
+    if (!P.throttle && rpm > red * 0.52 && Math.abs(P.vf) > 8 && Math.random() < (S.pops ?? 0.08)) { AU.pg.gain.setValueAtTime(0.35, t); AU.pg.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); }
   }
 
   const mini = $('mini'), mctx = mini.getContext('2d');
@@ -357,8 +358,9 @@
     hudT -= dt; if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
     const kmh = Math.round(Math.abs(P.vf) * 3.6);
     $('kmh').textContent = kmh; $('gear').textContent = gear < 0 ? 'R' : kmh < 1 && !P.throttle ? 'N' : String(gear);
-    $('rpmFill').style.transform = `scaleX(${(rpm / 7300).toFixed(3)})`;
-    $('rpmFill').classList.toggle('red', rpm > 6500);
+    const red = pc.spec.redline || 7300;
+    $('rpmFill').style.transform = `scaleX(${(rpm / red).toFixed(3)})`;
+    $('rpmFill').classList.toggle('red', rpm > red - 800);
     if (hudT <= 0) {
       hudT = 0.25;
       let best = -1, bd = 18 * 18;
