@@ -720,6 +720,24 @@
     frame();
   }, 40);
 
+  let selectedStart = 'luzern';
+  document.querySelectorAll('[data-start-location]').forEach((choice) => {
+    choice.addEventListener('click', () => {
+      selectedStart = choice.dataset.startLocation;
+      document.querySelectorAll('[data-start-location]').forEach((item) => {
+        const selected = item === choice;
+        item.classList.toggle('selected', selected);
+        item.setAttribute('aria-pressed', String(selected));
+        const mark = item.querySelector('b');
+        if (mark) mark.textContent = selected ? '✓' : 'AUSWÄHLEN';
+      });
+      const spawn = W.spawns[selectedStart] || W.spawn;
+      P.x = spawn.x; P.z = spawn.z; P.h = spawn.h;
+      P.y = G.groundY(P.x, P.z) + 0.13; camYaw = P.h;
+      if (pc) pc.root.position.set(P.x, P.y, P.z);
+      $('go').textContent = 'IN ' + (selectedStart === 'luzern' ? 'LUZERN' : selectedStart === 'littau' ? 'LITTAU' : 'EMMEN') + ' STARTEN';
+    });
+  });
   $('menuPlay').addEventListener('click', () => { $('menuHome').hidden = true; $('menuLocations').hidden = false; $('menuSettingsPanel').hidden = true; });
   $('menuGarage').addEventListener('click', openGarage);
   $('menuSettings').addEventListener('click', () => { $('menuHome').hidden = true; $('menuSettingsPanel').hidden = false; });
