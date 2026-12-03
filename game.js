@@ -167,7 +167,7 @@
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     if (keys[e.code]) return; keys[e.code] = true;
     if (!running) return;
-    if (e.code === 'KeyC') camMode = (camMode + 1) % 3;
+    if (e.code === 'KeyC') cycleCamera();
     if (e.code === 'KeyN') { ti = (ti + 1) % TIMES.length; applyTime(); toast(TIMES[ti].name); }
     if (e.code === 'KeyG') { qi = (qi + 1) % QUAL.length; applyQuality(); toast('Grafik: ' + QUAL[qi].name); }
     if (e.code === 'KeyM') toggleMap();
@@ -356,6 +356,15 @@
   }
 
   let camMode = 0, camYaw = 0;
+  const cameraModeNames = ['Verfolgerkamera', 'Cockpitkamera', 'Weite Verfolgerkamera'];
+  function cycleCamera() {
+    camMode = (camMode + 1) % cameraModeNames.length;
+    toast(cameraModeNames[camMode], 'Kameraansicht');
+  }
+  $('cameraBtn').addEventListener('click', (e) => {
+    e.preventDefault();
+    cycleCamera();
+  });
   const camPos = new T.Vector3(), tmpV = new T.Vector3(), look = new T.Vector3();
   function updateCamera(dt, time) {
     const S = pc.spec, sp = Math.hypot(P.vx, P.vz);
