@@ -137,6 +137,42 @@
     .touch, body.has-turret .gunTouch { display: none; }
   }
   @media (max-width: 640px) { #start { padding: 14px; } .startCard { padding: 18px; } }
+
+  /* DRIVE47 start menu */
+  #start { align-items:center; justify-content:flex-start; padding:clamp(18px,4vw,56px); background:linear-gradient(90deg,rgba(3,7,13,.94) 0%,rgba(3,7,13,.72) 42%,rgba(3,7,13,.08) 100%); z-index:30; overflow:auto; }
+  .startBackdrop { position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at 75% 55%,rgba(35,115,190,.18),transparent 48%),linear-gradient(135deg,transparent 45%,rgba(255,255,255,.025)); }
+  .startCard { position:relative; z-index:1; width:min(460px,100%); padding:clamp(22px,4vw,34px); gap:22px; background:rgba(7,12,20,.78); border-color:rgba(130,190,255,.2); box-shadow:0 28px 90px rgba(0,0,0,.45); }
+  .menuBrand h1 { font-size:clamp(54px,9vw,78px); letter-spacing:-.075em; font-weight:800; line-height:.95; margin:10px 0 8px; }
+  .menuBrand h1 span { color:#6fb6ff; }
+  .menuBrand .lead { font-size:16px; letter-spacing:.08em; text-transform:uppercase; }
+  .menuScreen { display:flex; flex-direction:column; gap:11px; }
+  .menuScreen[hidden] { display:none; }
+  .menuPrimary,.menuSecondary,#go,.menuBack { min-height:52px; border-radius:11px; cursor:pointer; font:700 14px Geist,sans-serif; letter-spacing:.08em; }
+  .menuPrimary { display:flex; justify-content:space-between; align-items:center; padding:0 19px; border:1px solid #7fc2ff; color:#06111e; background:linear-gradient(105deg,#8bcaff,#3f8fe0); box-shadow:0 8px 28px rgba(35,126,218,.24); }
+  .menuPrimary span { font-size:25px; line-height:1; }
+  .menuSecondary { display:flex; align-items:center; justify-content:space-between; padding:0 19px; color:#f4f8ff; border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.055); }
+  .menuPrimary:active,.menuSecondary:active { transform:scale(.985); }
+  .menuTag { margin:8px 0 0; color:#8393a7; font:500 10px 'Geist Mono',monospace; letter-spacing:.12em; }
+  .menuTag i { display:inline-block; width:4px; height:4px; margin:0 8px 2px; border-radius:50%; background:#6fb6ff; }
+  .menuScreen h2 { margin:0 0 4px; font-size:25px; }
+  .menuBack { min-height:34px; align-self:flex-start; padding:0 10px; border:0; color:#9fcfff; background:transparent; text-align:left; }
+  .locationChoice { position:relative; display:flex; flex-direction:column; gap:5px; width:100%; padding:14px 48px 14px 15px; border:1px solid rgba(255,255,255,.16); border-radius:11px; color:white; background:rgba(255,255,255,.055); text-align:left; }
+  .locationChoice span { font-size:16px; font-weight:700; letter-spacing:.08em; }
+  .locationChoice small { color:#a8b4c4; font-size:12px; line-height:1.35; }
+  .locationChoice b { position:absolute; right:15px; top:50%; transform:translateY(-50%); color:#8bcaff; font-size:11px; }
+  .locationChoice.selected { border-color:#6fb6ff; background:rgba(28,105,212,.2); }
+  .locationChoice.unavailable { opacity:.48; }
+  #go { border:0; color:#fff; background:linear-gradient(100deg,#1c69d4,#2854a6); }
+  #go:disabled { opacity:.55; cursor:wait; }
+  .settingLine { display:flex; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid rgba(255,255,255,.1); font-size:13px; }
+  .settingLine strong { color:#9fcfff; text-align:right; }
+  #status { min-height:18px; }
+  #garageCars { display:none; }
+  #garageStage { position:relative; touch-action:pan-y; }
+  .garageNav { position:absolute; z-index:2; top:50%; transform:translateY(-50%); width:42px; height:54px; border:1px solid rgba(255,255,255,.25); border-radius:12px; color:white; background:rgba(4,10,18,.72); font-size:26px; cursor:pointer; }
+  #garagePrev { left:10px; } #garageNext { right:10px; }
+  #garageCounter { color:#aebdce; font:12px 'Geist Mono',monospace; text-align:center; }
+  @media(max-width:640px) { #start { padding:14px; align-items:center; } .startCard { max-height:94vh; overflow-y:auto; } .menuBrand h1 { font-size:58px; } }
 </style>
 <script src="./data.js"></script>
 <script src="./dem.js"></script>
@@ -148,16 +184,36 @@
 <canvas id="gl" aria-label="3D-Fahransicht von Luzern"></canvas>
 
 <div id="start">
+  <div class="startBackdrop" aria-hidden="true"></div>
   <div class="panel startCard">
     <div class="stripe" aria-hidden="true"></div>
-    <span class="eyebrow">Open World · Luzern, Schweiz</span>
-    <h1>Luzern Drive</h1>
-    <p class="lead">Echte Strassen, echtes Gelände und der Vierwaldstättersee – fahre über die Seebrücke, durch die Altstadt und hinauf zum Gütsch.</p>
-    <div id="cars" role="radiogroup" aria-label="Auto wählen"></div>
-    <div class="colorRow"><div id="colors" role="group" aria-label="Lackfarbe"></div><span id="colorName"></span></div>
-    <button id="go" disabled>Lade …</button>
+    <div class="menuBrand"><span class="eyebrow">OPEN WORLD · SWITZERLAND</span><h1>DRIVE<span>47</span></h1><p class="lead">Deine Strasse. Deine Freiheit.</p></div>
+    <div id="menuHome" class="menuScreen">
+      <button id="menuPlay" class="menuPrimary" type="button">SPIEL STARTEN <span>›</span></button>
+      <button id="menuGarage" class="menuSecondary" type="button">GARAGE <span>↗</span></button>
+      <button id="menuSettings" class="menuSecondary" type="button">EINSTELLUNGEN <span>⚙</span></button>
+      <p class="menuTag">OPEN WORLD <i></i> FREE DRIVE <i></i> DRIVE47</p>
+    </div>
+    <div id="menuLocations" class="menuScreen" hidden>
+      <button class="menuBack" id="locationBack" type="button">‹ ZURÜCK</button>
+      <span class="eyebrow">STARTPUNKT WÄHLEN</span><h2>Wo möchtest du starten?</h2>
+      <button class="locationChoice selected" type="button" aria-pressed="true"><span>LUZERN</span><small>Altstadt · Seebrücke · Vierwaldstättersee</small><b>✓</b></button>
+      <div class="locationChoice unavailable"><span>LITTAU</span><small>Wird mit einer späteren Kartenerweiterung freigeschaltet</small><b>IN PLANUNG</b></div>
+      <div class="locationChoice unavailable"><span>EMMEN</span><small>Wird mit einer späteren Kartenerweiterung freigeschaltet</small><b>IN PLANUNG</b></div>
+      <button id="go" disabled>LADE SPIELWELT …</button>
+    </div>
+    <div id="menuSettingsPanel" class="menuScreen" hidden>
+      <button class="menuBack" id="settingsBack" type="button">‹ ZURÜCK</button>
+      <span class="eyebrow">OPTIONEN</span><h2>Einstellungen</h2>
+      <p class="lead">Die Steuerung und Grafikqualität kannst du auch während der Fahrt anpassen.</p>
+      <div class="settingLine"><span>Steuerung</span><strong>WASD / Touch</strong></div>
+      <div class="settingLine"><span>Kamera wechseln</span><strong>C / Kamera-Taste</strong></div>
+      <div class="settingLine"><span>Sound</span><strong>T im Spiel</strong></div>
+    </div>
     <div id="status" role="status" aria-live="polite">Lade 3D-Engine …</div>
     <div class="credit">Kartendaten © OpenStreetMap-Mitwirkende · Höhendaten: Mapzen Terrain Tiles</div>
+    <div id="cars" hidden role="radiogroup" aria-label="Auto wählen"></div>
+    <div id="colors" hidden role="group" aria-label="Lackfarbe"></div><span id="colorName" hidden></span>
   </div>
 </div>
 
@@ -211,8 +267,8 @@
   <div id="garageModal" hidden>
     <section class="garagePanel" role="dialog" aria-modal="true" aria-labelledby="garageTitle">
       <div class="garageHead"><div><span class="eyebrow">Deine Garage</span><br><strong id="garageTitle">Fahrzeug auswählen</strong></div><button id="garageClose" type="button" aria-label="Schliessen">×</button></div>
-      <div id="garageStage"><canvas id="garageCanvas" aria-label="Animierte 3D-Fahrzeugvorschau"></canvas></div>
-      <div id="garageSelected">Fahrzeug</div>
+      <div id="garageStage"><canvas id="garageCanvas" aria-label="Animierte 3D-Fahrzeugvorschau"></canvas><button id="garagePrev" class="garageNav" type="button" aria-label="Vorheriges Fahrzeug">‹</button><button id="garageNext" class="garageNav" type="button" aria-label="Nächstes Fahrzeug">›</button></div>
+      <div id="garageSelected">Fahrzeug</div><div id="garageCounter">1 / 1</div>
       <div id="garageCars" aria-label="Alle Fahrzeuge"></div>
       <button id="garageChoose" type="button">Dieses Fahrzeug wählen</button>
     </section>
