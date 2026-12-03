@@ -90,7 +90,7 @@
   function makePlayer() {
     if (pc) scene.remove(pc.root);
     const S = G.CARS[carIdx];
-    pc = G.buildCar(S, G.paintMat(S.colors[colorIdx][1]), true);
+    pc = G.buildCar(S, G.specPaint(S, colorIdx), true);
     // Center the visible vehicle geometry around the physics/camera origin.
     // Different models have slightly asymmetric accessory bounds, so do this
     // on the visual child group and leave the root at the player's world position.
@@ -102,7 +102,7 @@
       pc.root.children[0].position.z -= playerCenter.z;
     }
     scene.add(pc.root);
-    for (const sp of spots) { sp.position.set(S.L / 2 - 0.3, 0.75, sp.userData.side * 0.6); sp.target.position.set(S.L / 2 + 25, -2, sp.userData.side * 2); pc.root.add(sp); pc.root.add(sp.target); }
+    for (const sp of spots) { sp.position.set(S.L / 2 - 0.3, S.lampY || 0.75, sp.userData.side * 0.6); sp.target.position.set(S.L / 2 + 25, -2, sp.userData.side * 2); pc.root.add(sp); pc.root.add(sp.target); }
     $('carName').textContent = S.name;
   }
 
@@ -154,10 +154,12 @@
     c.car.root.position.set(x, y, z); c.car.root.rotation.y = -c.h; c.car.tilt.rotation.z = pitch;
     for (const w of c.car.wheels) w.spin.rotation.z -= (c.speed * dt) / c.spec.R;
     const d2 = Math.hypot(P.x - x, P.z - z);
-    if (d2 < 2.6 && pc) {
+    const hitR = pc ? Math.max(2.6, pc.spec.L * 0.45) : 2.6;
+    if (d2 < hitR && pc) {
       const nx = (P.x - x) / (d2 || 1), nz = (P.z - z) / (d2 || 1);
-      P.x = x + nx * 2.6; P.z = z + nz * 2.6;
-      const vn = P.vx * nx + P.vz * nz; if (vn < 0) { P.vx -= vn * 1.4 * nx; P.vz -= vn * 1.4 * nz; if (-vn > 4) impact(-vn); }
+      P.x = x + nx * hitR; P.z = z + nz * hitR;
+      const bounce = pc.spec.phys.heavy ? 1.05 : 1.4;
+      const vn = P.vx * nx + P.vz * nz; if (vn < 0) { P.vx -= vn * bounce * nx; P.vz -= vn * bounce * nz; if (-vn > 4) impact(-vn); }
       c.speed = 0;
     }
     c.car.root.visible = Math.hypot(camera.position.x - x, camera.position.z - z) < 900;
@@ -199,18 +201,19 @@
     const fx = Math.cos(P.h), fz = Math.sin(P.h), rx = -fz, rz = fx;
     let vf = P.vx * fx + P.vz * fz, vr = P.vx * rx + P.vz * rz;
     const cell = G.cell(P.x, P.z), onRoad = cell === 2;
-    const vmax = PH.vmax * (boost ? 1.1 : 1) * (onRoad ? 1 : 0.5);
+    const vmax = PH.vmax * (boost ? 1.1 : 1) * (onRoad ? 1 : PH.offroad ?? 0.5);
+    const brakeA = PH.brake ?? 26;
     P.brake = false; P.throttle = 0;
-    if (up) { if (vf < -0.5) { vf += 22 * dt; P.brake = true; } else { const kk = Math.max(0, 1 - vf / vmax); vf += PH.acc * (boost ? 1.35 : 1) * Math.pow(kk, 0.65) * dt; P.throttle = 1; } }
-    else if (dn) { if (vf > 0.5) { vf -= 26 * dt; P.brake = true; } else { vf = Math.max(-14, vf - 7 * dt); P.throttle = 0.5; } }
+    if (up) { if (vf < -0.5) { vf += brakeA * 0.85 * dt; P.brake = true; } else { const kk = Math.max(0, 1 - vf / vmax); vf += PH.acc * (boost ? 1.35 : 1) * Math.pow(kk, 0.65) * dt; P.throttle = 1; } }
+    else if (dn) { if (vf > 0.5) { vf -= brakeA * dt; P.brake = true; } else { vf = Math.max(-14, vf - 7 * dt); P.throttle = 0.5; } }
     else vf -= Math.sign(vf) * Math.min(Math.abs(vf), (0.9 + Math.abs(vf) * 0.03) * dt);
     if (hb) { vf -= Math.sign(vf) * Math.min(Math.abs(vf), 5 * dt); P.brake = true; }
     vf -= vf * Math.abs(vf) * 0.00055 * dt;
-    if (!onRoad) vf -= vf * 0.5 * dt;
+    if (!onRoad) vf -= vf * (PH.offDrag ?? 0.5) * dt;
     vf -= 9.81 * Math.sin(P.pitch) * dt;
     P.steer += ((rt ? 1 : 0) - (lf ? 1 : 0) - P.steer) * Math.min(1, dt * 7);
     const ang = P.steer * (PH.steer / (1 + Math.abs(vf) / 17));
-    const grip = (hb ? PH.hbGrip : PH.grip) * (onRoad ? 1 : 0.7);
+    const grip = (hb ? PH.hbGrip : PH.grip) * (onRoad ? 1 : PH.offGrip ?? 0.7);
     vr *= Math.exp(-grip * dt);
     let yaw = (vf / S.wb) * Math.tan(ang) * PH.yawK; if (hb) yaw *= 1.4;
     P.h += yaw * dt; P.yaw = yaw;
@@ -237,7 +240,7 @@
     pc.root.position.set(P.x, P.y, P.z); pc.root.rotation.y = -P.h;
     pc.tilt.rotation.set(-P.roll, 0, P.pitch);
     pc.body.rotation.set(P.br, 0, P.bp);
-    for (const w of pc.wheels) { w.spin.rotation.z -= (vf * dt) / S.R; if (w.front) w.pivot.rotation.y = -ang; }
+    for (const w of pc.wheels) { w.spin.rotation.z -= (vf * dt) / S.R; if (w.front) w.pivot.rotation.y = -ang * (w.steerK ?? 1); }
     pc.tailMat.emissiveIntensity = P.brake ? 6 : TIMES[ti].night ? 2.2 : 0.9;
     pc.headMat.emissiveIntensity = TIMES[ti].night ? 5 : 1.8;
   }
@@ -261,10 +264,11 @@
       camera.updateProjectionMatrix(); return;
     }
     if (camMode === 1) {
-      pc.root.localToWorld(tmpV.set(0.15, S.cab.roof[3][1] - 0.18, 0)); camera.position.copy(tmpV);
-      pc.root.localToWorld(look.set(30, 0.6, 0)); camera.lookAt(look);
+      const eye = S.eye || [0.15, S.cab.roof[3][1] - 0.18, 0];
+      pc.root.localToWorld(tmpV.set(eye[0], eye[1], eye[2])); camera.position.copy(tmpV);
+      pc.root.localToWorld(look.set(30, eye[1] - 0.6, eye[2])); camera.lookAt(look);
     } else {
-      let d = camMode === 0 ? 6.4 + S.L * 0.1 : 11, hgt = camMode === 0 ? 2.0 : 4.2;
+      let d = (camMode === 0 ? 6.4 + S.L * 0.1 : 11) + (S.camD || 0), hgt = (camMode === 0 ? 2.0 : 4.2) + (S.camH || 0);
       const diff = Math.atan2(Math.sin(P.h - camYaw), Math.cos(P.h - camYaw));
       camYaw += diff * Math.min(1, dt * 3.5);
       let tx = P.x - Math.cos(camYaw) * d, tz = P.z - Math.sin(camYaw) * d;
@@ -392,8 +396,9 @@
     const carsEl = $('cars'), colsEl = $('colors');
     const renderColors = () => {
       colsEl.innerHTML = '';
-      G.CARS[carIdx].colors.forEach(([n, hex], i) => {
-        const b = document.createElement('button'); b.className = 'swatch'; b.style.background = '#' + hex.toString(16).padStart(6, '0');
+      G.CARS[carIdx].colors.forEach(([n, hex, kind], i) => {
+        const b = document.createElement('button'); b.className = 'swatch';
+        b.style.background = kind === 'camo' ? 'conic-gradient(#4a5636 0 25%, #2f3b25 0 45%, #5b3f2c 0 70%, #1b1d18 0 85%, #4a5636 0)' : '#' + hex.toString(16).padStart(6, '0');
         b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', String(i === colorIdx)); b.title = n;
         b.onclick = () => { colorIdx = i; renderColors(); makePlayer(); $('colorName').textContent = n; };
         colsEl.appendChild(b);
@@ -431,7 +436,7 @@
     garageChoiceIdx = index; ensureGaragePreview();
     if (garageModel) { garageScene.remove(garageModel); garageModel = null; }
     const spec = G.CARS[index];
-    garageModel = G.buildCar(spec, G.paintMat(spec.colors[0][1]), true).root;
+    garageModel = G.buildCar(spec, G.specPaint(spec, 0), true).root;
     garageModel.scale.setScalar(1.35);
     // Center each vehicle by its actual 3D bounds so different models share the same display position.
     const bounds = new T.Box3().setFromObject(garageModel);

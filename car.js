@@ -79,6 +79,40 @@
       sound: { pulses: 2, cut: 560, gain: 0.065 },
       brand: 'citroen', gears: [0, 42, 75, 110, 145, 178, 205], redline: 4800, pops: 0,
     },
+    {
+      id: 'f30', name: 'BMW 328i Sport Line (F30)', short: '328i', info: '245 PS · 350 Nm · 0–100 in 5,9 s · 250 km/h', plate: 'LU 328 30',
+      L: 4.624, W: 1.811, wb: 2.81, R: 0.33, tireW: 0.225, track: 1.54, xF: 1.572,
+      planP: 4.5, secN: 3.2, tumble: 0.06,
+      top: [[-2.312, 0.62], [-2.295, 0.83], [-2.21, 0.95], [-2.0, 0.99], [-1.5, 1.0], [-0.9, 0.98], [0.2, 0.95], [0.9, 0.91], [1.45, 0.85], [1.85, 0.78], [2.12, 0.71], [2.29, 0.62], [2.312, 0.5]],
+      bottom: [[-2.312, 0.42], [-2.2, 0.27], [-1.85, 0.21], [1.85, 0.2], [2.18, 0.24], [2.312, 0.35]],
+      cab: { x0: -1.62, x1: 1.0, roof: [[-1.62, 0.99], [-1.36, 1.17], [-0.95, 1.35], [-0.48, 1.42], [0.0, 1.43], [0.33, 1.4], [0.62, 1.27], [1.0, 0.92]], tR0: 0.2, tR1: 0.79, tC: 0.25, kink: 0.1, tA: 0.8, tB: 0.52 },
+      grille: { y: 0.6, w: 0.2, h: 0.125, gap: 0.118, chrome: true },
+      head: { y: 0.66, z: 0.56, w: 0.4, h: 0.11 }, tail: { y: 0.85, z: 0.62 },
+      plateF: 0.38, plateR: 0.74, exhaust: [[0.5, 0.3], [0.62, 0.3]], exhaustSides: [-1], wheel: 'silver', caliper: 0x3d4045, spokes: 10,
+      beltChrome: true,
+      colors: [['Saphirschwarz', 0x0b0d12], ['Alpinweiss', 0xe9ebec], ['Estorilblau', 0x1f3f8c], ['Mineralgrau', 0x5a5e63], ['Melbourne-Rot', 0x8c0f16]],
+      phys: { acc: 7.8, vmax: 69.4, grip: 8.3, hbGrip: 1.3, steer: 0.6, yawK: 1.0, roll: 1.0 },
+      sound: { pulses: 2, cut: 1200, gain: 0.065 },
+      brand: 'bmw', gears: [0, 55, 90, 125, 160, 195, 225, 250, 270], redline: 7000, pops: 0.05,
+    },
+    {
+      id: 'rpz93', custom: 'piranha', name: 'Mowag Piranha 8×8 (Radschützenpanzer 93)', short: 'Piranha', info: '275 PS Detroit-Diesel · 12,3 t · 8×8 · 100 km/h', plate: 'M 84711', plateMil: true,
+      L: 6.93, W: 2.66, wb: 2.9, R: 0.535, tireW: 0.33, track: 2.22,
+      axles: [[1.865, 1], [0.715, 0.62], [-0.885, 0], [-2.035, 0]],
+      hull: [
+        [-3.465, [[0.6, 0.56], [1.04, 0.84], [1.13, 1.26], [1.6, 1.2], [1.9, 0.98]]],
+        [-3.36, [[0.52, 0.6], [1.04, 0.88], [1.13, 1.33], [1.62, 1.27], [1.95, 1.02]]],
+        [1.45, [[0.52, 0.6], [1.04, 0.88], [1.13, 1.33], [1.62, 1.27], [1.95, 1.02]]],
+        [2.65, [[0.64, 0.6], [1.04, 0.88], [1.13, 1.31], [1.44, 1.24], [1.6, 0.98]]],
+        [3.465, [[1.0, 0.6], [1.06, 0.8], [1.12, 1.06], [1.2, 1.0], [1.26, 0.86]]],
+      ],
+      turret: { x: -0.55, z: 0.12 },
+      eye: [2.0, 2.08, -0.5], camD: 2.2, camH: 1.4, lampY: 1.5,
+      colors: [['Schweizer Tarnmuster', 0x56653f, 'camo'], ['Armeegrün', 0x4a5536, 'matte'], ['UNO-Weiss', 0xe4e4df, 'matte']],
+      phys: { acc: 2.6, vmax: 27.8, grip: 7.5, hbGrip: 4.0, steer: 0.5, yawK: 0.62, roll: 0.8, brake: 14, offroad: 0.9, offDrag: 0.08, offGrip: 0.95, heavy: true },
+      sound: { pulses: 6, cut: 380, gain: 0.12 },
+      gears: [0, 18, 32, 50, 72, 100], redline: 2800, pops: 0,
+    },
   ];
 
   G.TRAFFIC_SPECS = [
@@ -219,20 +253,59 @@
     MAT.lens = new T.MeshPhysicalMaterial({ color: 0x1a1d22, roughness: 0.05, metalness: 0.6, transmission: 0, clearcoat: 1 });
     MAT.amber = new T.MeshStandardMaterial({ color: 0x5a3000, emissive: 0xff8a00, emissiveIntensity: 0.5, roughness: 0.25 });
     MAT.rail = new T.MeshStandardMaterial({ color: 0xa9adb2, roughness: 0.35, metalness: 1 });
+    MAT.milRim = new T.MeshStandardMaterial({ color: 0x2c3424, roughness: 0.72, metalness: 0.3 });
+    MAT.exhaust = new T.MeshStandardMaterial({ color: 0x3b342d, roughness: 0.65, metalness: 0.6 });
     return MAT;
   }
   G.carMats = mats;
 
-  G.paintMat = (hex) => new T.MeshPhysicalMaterial({ color: hex, metalness: 0.65, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.95, side: T.DoubleSide });
+  function camoTexture() {
+    if (MAT.camoTex) return MAT.camoTex;
+    const N = 1024, c = G.canvas(N, N), x = c.getContext('2d');
+    let seed = 93;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    x.fillStyle = '#4a5636'; x.fillRect(0, 0, N, N);
+    const blobs = (col, n, size) => {
+      x.fillStyle = col;
+      for (let i = 0; i < n; i++) {
+        const cx = rnd() * N, cy = rnd() * N, r = size * (0.6 + rnd() * 0.8), k = 9, stretch = 1.1 + rnd() * 0.9, pts = [];
+        for (let j = 0; j < k; j++) { const a = (j / k) * Math.PI * 2, rr = r * (0.55 + rnd() * 0.7); pts.push([Math.cos(a) * rr * stretch, Math.sin(a) * rr]); }
+        for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) {
+          const px = cx + ox, py = cy + oy, lim = size * 3.5;
+          if (px < -lim || px > N + lim || py < -lim || py > N + lim) continue;
+          const s0 = mid(pts[0], pts[1]);
+          x.beginPath(); x.moveTo(px + s0[0], py + s0[1]);
+          for (let j = 1; j <= k; j++) { const p = pts[j % k], e = mid(p, pts[(j + 1) % k]); x.quadraticCurveTo(px + p[0], py + p[1], px + e[0], py + e[1]); }
+          x.fill();
+        }
+      }
+    };
+    blobs('#2f3b25', 34, 70); blobs('#5b3f2c', 22, 58); blobs('#1b1d18', 18, 38); blobs('#737a62', 5, 24);
+    const img = x.getImageData(0, 0, N, N), d = img.data;
+    for (let i = 0; i < d.length; i += 4) { const n = (rnd() - 0.5) * 16; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+    x.putImageData(img, 0, 0);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8;
+    return (MAT.camoTex = t);
+  }
 
-  function plateTexture(text) {
+  G.paintMat = (hex, kind) => {
+    if (kind === 'camo') return new T.MeshStandardMaterial({ map: camoTexture(), roughness: 0.84, metalness: 0.04, side: T.DoubleSide });
+    if (kind === 'matte') return new T.MeshStandardMaterial({ color: hex, roughness: 0.78, metalness: 0.08, side: T.DoubleSide });
+    return new T.MeshPhysicalMaterial({ color: hex, metalness: 0.65, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.95, side: T.DoubleSide });
+  };
+  G.specPaint = (S, i) => G.paintMat(S.colors[i][1], S.colors[i][2]);
+
+  function plateTexture(text, mil) {
     const c = G.canvas(512, 112), x = c.getContext('2d');
     x.fillStyle = '#ffffff'; x.beginPath(); x.roundRect(2, 2, 508, 108, 10); x.fill();
     x.strokeStyle = '#111'; x.lineWidth = 5; x.stroke();
     x.fillStyle = '#d52b1e'; x.fillRect(18, 26, 52, 60);
     x.fillStyle = '#fff'; x.fillRect(38, 34, 12, 44); x.fillRect(22, 50, 44, 12);
-    x.fillStyle = '#2a63b0'; x.fillRect(442, 26, 52, 30); x.fillStyle = '#fff'; x.fillRect(442, 56, 52, 30);
-    x.strokeStyle = '#111'; x.lineWidth = 2; x.strokeRect(442, 26, 52, 60);
+    if (!mil) {
+      x.fillStyle = '#2a63b0'; x.fillRect(442, 26, 52, 30); x.fillStyle = '#fff'; x.fillRect(442, 56, 52, 30);
+      x.strokeStyle = '#111'; x.lineWidth = 2; x.strokeRect(442, 26, 52, 60);
+    }
     x.fillStyle = '#111'; x.font = 'bold 74px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillText(text, 256, 60);
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
@@ -303,7 +376,189 @@
     return { root, spin };
   }
 
+  function mergeGeoms(parts) {
+    const pos = [], nor = [];
+    for (const [g, mtx] of parts) {
+      const gg = (g.index ? g.toNonIndexed() : g.clone()).applyMatrix4(mtx);
+      const pa = gg.attributes.position.array, na = gg.attributes.normal.array;
+      for (let i = 0; i < pa.length; i++) { pos.push(pa[i]); nor.push(na[i]); }
+    }
+    const out = new T.BufferGeometry();
+    out.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+    return out;
+  }
+  function worldUV(g, off = [0, 0, 0], tile = 3.2) {
+    const p = g.attributes.position, n = g.attributes.normal, uv = [];
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) + off[0], y = p.getY(i) + off[1], z = p.getZ(i) + off[2];
+      const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+      if (ay >= ax && ay >= az) uv.push(x / tile, z / tile + 0.21);
+      else if (az >= ax) uv.push(x / tile, y / tile);
+      else uv.push(z / tile + 0.37, y / tile);
+    }
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    return g;
+  }
+  function loft(sections) {
+    const rings = sections.map(([x, half]) => {
+      const r = half.map(([y, z]) => [x, y, z]);
+      for (let i = half.length - 1; i >= 0; i--) r.push([x, half[i][0], -half[i][1]]);
+      return r;
+    });
+    const pos = [], n = rings[0].length, tri = (a, b, c) => pos.push(...a, ...b, ...c);
+    for (let s = 0; s < rings.length - 1; s++) for (let j = 0; j < n; j++) {
+      const a = rings[s][j], b = rings[s][(j + 1) % n], c = rings[s + 1][j], d = rings[s + 1][(j + 1) % n];
+      tri(a, c, b); tri(b, c, d);
+    }
+    for (const [ring, flip] of [[rings[0], false], [rings[rings.length - 1], true]]) {
+      const ctr = [ring[0][0], ring.reduce((s, p) => s + p[1], 0) / n, 0];
+      for (let j = 0; j < n; j++) { const a = ring[j], b = ring[(j + 1) % n]; if (flip) tri(ctr, b, a); else tri(ctr, a, b); }
+    }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+    return g;
+  }
+
+  function milWheel(S, detail) {
+    const m = mats(), R = S.R, w = S.tireW, Rt = R - 0.03, dummy = new T.Object3D();
+    const root = new T.Group(), spin = new T.Group(); root.add(spin);
+    const prof = [[R * 0.6, -w / 2 + 0.01], [Rt * 0.9, -w / 2], [Rt * 0.98, -w / 2 + 0.045], [Rt, -w * 0.3], [Rt, w * 0.3], [Rt * 0.98, w / 2 - 0.045], [Rt * 0.9, w / 2], [R * 0.6, w / 2 - 0.01]].map(([a, b]) => new T.Vector2(a, b));
+    const tire = new T.Mesh(new T.LatheGeometry(prof, detail ? 40 : 14), m.tire); tire.rotation.x = Math.PI / 2; spin.add(tire);
+    const rim = new T.Mesh(new T.CylinderGeometry(R * 0.58, R * 0.58, w * 0.72, detail ? 28 : 12, 1, true), m.milRim); rim.rotation.x = Math.PI / 2; spin.add(rim);
+    const face = new T.Mesh(new T.CircleGeometry(R * 0.58, detail ? 28 : 12), m.milRim); face.position.z = w * 0.3; spin.add(face);
+    if (detail) {
+      const lug = new T.BoxGeometry(0.042, 0.088, w * 0.44), parts = [], nL = 22;
+      for (let i = 0; i < nL; i++) for (const side of [-1, 1]) {
+        const a = ((i + (side > 0 ? 0.5 : 0)) / nL) * Math.PI * 2;
+        dummy.position.set(Math.cos(a) * (Rt + 0.012), Math.sin(a) * (Rt + 0.012), side * w * 0.22);
+        dummy.rotation.set(0, 0, a); dummy.rotateX(side * 0.5); dummy.updateMatrix();
+        parts.push([lug, dummy.matrix.clone()]);
+      }
+      spin.add(new T.Mesh(mergeGeoms(parts), m.tire));
+      const lip = new T.Mesh(new T.TorusGeometry(R * 0.575, 0.014, 6, 28), m.milRim); lip.position.z = w * 0.33; spin.add(lip);
+      const dish = new T.Mesh(new T.CylinderGeometry(R * 0.3, R * 0.44, 0.07, 22), m.milRim); dish.rotation.x = Math.PI / 2; dish.position.z = w * 0.34; spin.add(dish);
+      const holes = [], nuts = [];
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        dummy.position.set(Math.cos(a) * R * 0.47, Math.sin(a) * R * 0.47, w * 0.302); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
+        holes.push([new T.CircleGeometry(0.04, 12), dummy.matrix.clone()]);
+      }
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        dummy.position.set(Math.cos(a) * R * 0.22, Math.sin(a) * R * 0.22, w * 0.39); dummy.rotation.set(Math.PI / 2, 0, 0); dummy.updateMatrix();
+        nuts.push([new T.CylinderGeometry(0.019, 0.019, 0.04, 6), dummy.matrix.clone()]);
+      }
+      spin.add(new T.Mesh(mergeGeoms(holes), m.well));
+      spin.add(new T.Mesh(mergeGeoms(nuts), m.darkChrome));
+      const hub = new T.Mesh(new T.CylinderGeometry(0.075, 0.095, 0.12, 16), m.black); hub.rotation.x = Math.PI / 2; hub.position.z = w * 0.4; spin.add(hub);
+      const valve = new T.Mesh(new T.BoxGeometry(0.03, 0.12, 0.03), m.darkChrome); valve.position.set(0, 0.1, w * 0.44); spin.add(valve);
+    }
+    return { root, spin };
+  }
+
+  function buildPiranha(S, paint, detail) {
+    const m = mats();
+    const root = new T.Group(), tilt = new T.Group(), body = new T.Group();
+    root.add(tilt); tilt.add(body);
+    const add = (mesh, parent = body) => { mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh; };
+    const box = (w, h, d, x, y, z, mat, parent = body) => {
+      const g = new T.BoxGeometry(w, h, d); if (mat === paint) worldUV(g, [x, y, z]);
+      const b = new T.Mesh(g, mat); b.position.set(x, y, z); return add(b, parent);
+    };
+    const cyl = (rt, rb, h, seg, mat, parent = body) => add(new T.Mesh(new T.CylinderGeometry(rt, rb, h, seg), mat), parent);
+    const tailMat = new T.MeshStandardMaterial({ color: 0x3a0306, emissive: 0xff1a1a, emissiveIntensity: 1.2, roughness: 0.2, metalness: 0.3 });
+    const headMat = new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xeaf2ff, emissiveIntensity: 2.0 });
+    const hullAt = (x, k) => {
+      const H = S.hull;
+      for (let i = 0; i < H.length - 1; i++) if (x <= H[i + 1][0]) { const t = (x - H[i][0]) / (H[i + 1][0] - H[i][0]); const a = H[i][1][k], b = H[i + 1][1][k]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+      return H[H.length - 1][1][k];
+    };
+    const slopeAt = (x) => { const e = 0.05; return Math.atan2(hullAt(x + e, 4)[0] - hullAt(x - e, 4)[0], 2 * e); };
+
+    add(new T.Mesh(worldUV(loft(S.hull)), paint)).userData.paint = true;
+
+    for (const [ax] of S.axles) box(0.18, 0.14, S.track - 0.55, ax, S.R, 0, m.black);
+    box(S.L * 0.78, 0.08, 1.0, -0.1, 0.5, 0, m.black);
+
+    const glacis = (x, z) => { const g = new T.Group(); g.position.set(x, hullAt(x, 4)[0], z); g.rotation.z = slopeAt(x); body.add(g); return g; };
+    const hatch = glacis(1.8, -0.5);
+    cyl(0.27, 0.29, 0.05, 20, paint, hatch).position.y = 0.025;
+    for (const dz of [-0.16, 0, 0.16]) { box(0.08, 0.07, 0.12, 0.36, 0.035, dz, m.black, hatch); box(0.01, 0.045, 0.1, 0.405, 0.04, dz, m.glass, hatch); }
+    const deck = glacis(2.05, 0.5);
+    box(0.72, 0.02, 0.76, 0, 0.01, 0, m.black, deck);
+    for (let i = -3; i <= 3; i++) box(0.06, 0.035, 0.7, i * 0.1, 0.03, 0, paint, deck);
+    for (const sgn of [-1, 1]) {
+      const hl = glacis(3.0, sgn * 0.78);
+      box(0.16, 0.14, 0.2, 0, 0.07, 0, m.black, hl);
+      const lens = new T.Mesh(new T.CircleGeometry(0.055, 18), headMat); lens.position.set(0.082, 0.075, 0); lens.rotation.y = Math.PI / 2; hl.add(lens);
+      for (const dz of [-0.06, 0, 0.06]) box(0.012, 0.16, 0.01, 0.1, 0.08, dz, m.black, hl);
+      box(0.05, 0.04, 0.07, 0.04, 0.03, -sgn * 0.17, m.amber, hl);
+      box(0.08, 0.06, 0.1, 3.47, 1.04, sgn * 0.45, m.black);
+      box(0.03, 0.03, 0.26, 2.5, 1.62, sgn * 1.34, m.black);
+      box(0.03, 0.2, 0.14, 2.5, 1.74, sgn * 1.47, m.black);
+      box(0.92, 0.28, 0.14, -1.6, 1.32, sgn * 1.36, paint);
+      box(0.6, 0.22, 0.12, 0.2, 1.34, sgn * 1.35, paint);
+      box(0.76, 0.04, 0.56, -2.5, 1.97, sgn * 0.45, paint);
+      box(0.06, 0.05, 0.5, -2.1, 1.98, sgn * 0.45, m.black);
+      cyl(0.045, 0.055, 0.1, 10, m.black).position.set(-3.0, 2.0, sgn * 0.85);
+      cyl(0.005, 0.009, 2.3, 6, m.black).position.set(-3.0, 3.15, sgn * 0.85);
+      box(0.04, 0.86, 0.62, -3.48, 1.42, sgn * 0.36, paint);
+      for (const hy of [1.18, 1.68]) box(0.06, 0.09, 0.06, -3.5, hy, sgn * 0.7, m.black);
+      box(0.05, 0.03, 0.14, -3.51, 1.42, sgn * 0.12, m.darkChrome);
+      box(0.03, 0.07, 0.1, -3.475, 1.66, sgn * 1.0, tailMat);
+      box(0.03, 0.05, 0.08, -3.475, 1.55, sgn * 1.0, m.amber);
+    }
+    const ex = cyl(0.09, 0.09, 0.72, 14, m.exhaust); ex.rotation.z = Math.PI / 2; ex.position.set(1.0, 1.52, 1.39);
+    box(0.78, 0.13, 0.03, 1.0, 1.52, 1.49, m.black);
+
+    const plateMat = new T.MeshStandardMaterial({ map: plateTexture(S.plate, S.plateMil), roughness: 0.4 });
+    const pf = new T.Mesh(new T.PlaneGeometry(0.52, 0.114), plateMat); pf.position.set(3.475, 1.13, 0); pf.rotation.y = Math.PI / 2; body.add(pf);
+    const pr = new T.Mesh(pf.geometry, plateMat); pr.position.set(-3.475, 0.86, 0); pr.rotation.y = -Math.PI / 2; body.add(pr);
+
+    const tu = S.turret, tur = new T.Group(); tur.position.set(tu.x, hullAt(tu.x, 4)[0], tu.z); body.add(tur);
+    const tOff = [tur.position.x, tur.position.y, tur.position.z];
+    const tRing = cyl(0.62, 0.66, 0.1, 28, paint, tur); tRing.position.y = 0.05; worldUV(tRing.geometry, tOff);
+    add(new T.Mesh(worldUV(loft([
+      [-0.55, [[0.1, 0.5], [0.36, 0.47], [0.5, 0.36]]],
+      [0.3, [[0.1, 0.5], [0.36, 0.47], [0.5, 0.36]]],
+      [0.62, [[0.12, 0.36], [0.3, 0.34], [0.4, 0.26]]],
+    ]), tOff), paint), tur).userData.paint = true;
+    box(0.2, 0.2, 0.3, 0.68, 0.3, 0.14, m.black, tur);
+    box(0.55, 0.13, 0.12, 0.86, 0.38, 0.14, m.black, tur);
+    const barrel = cyl(0.021, 0.021, 1.05, 10, m.black, tur); barrel.rotation.z = -Math.PI / 2; barrel.position.set(1.62, 0.38, 0.14);
+    const jacket = cyl(0.04, 0.04, 0.46, 12, m.black, tur); jacket.rotation.z = -Math.PI / 2; jacket.position.set(1.34, 0.38, 0.14);
+    const muzzle = cyl(0.033, 0.033, 0.09, 10, m.black, tur); muzzle.rotation.z = -Math.PI / 2; muzzle.position.set(2.15, 0.38, 0.14);
+    box(0.26, 0.18, 0.12, 0.78, 0.3, 0.3, paint, tur);
+    box(0.24, 0.18, 0.2, 0.12, 0.6, -0.2, paint, tur);
+    box(0.012, 0.1, 0.14, 0.245, 0.62, -0.2, m.glass, tur);
+    cyl(0.28, 0.28, 0.05, 20, paint, tur).position.set(-0.25, 0.53, 0.1);
+    box(0.04, 0.04, 0.3, -0.05, 0.57, 0.1, m.black, tur);
+    const up = new T.Vector3(0, 1, 0);
+    for (const sgn of [-1, 1]) {
+      box(0.2, 0.1, 0.34, 0.36, 0.3, sgn * 0.47, m.black, tur);
+      const dir = new T.Vector3(0.75, 0.5, sgn * 0.35).normalize(), q = new T.Quaternion().setFromUnitVectors(up, dir);
+      for (let r = 0; r < 2; r++) for (let k = 0; k < 3; k++) {
+        const tube = cyl(0.036, 0.036, 0.24, 10, m.milRim, tur); tube.quaternion.copy(q);
+        tube.position.set(0.45, 0.36 + r * 0.08, sgn * (0.38 + k * 0.08)).addScaledVector(dir, 0.08);
+      }
+    }
+
+    const wheels = [];
+    for (const [ax, steerK] of S.axles) for (const sgn of [-1, 1]) {
+      const wh = milWheel(S, detail);
+      const pivot = new T.Group(); pivot.position.set(ax, S.R, sgn * (S.track / 2)); pivot.add(wh.root);
+      if (sgn < 0) wh.root.scale.z = -1;
+      wh.root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+      tilt.add(pivot); wheels.push({ pivot, spin: wh.spin, front: steerK > 0, steerK });
+    }
+
+    const sh = new T.Mesh(new T.PlaneGeometry(S.L + 0.8, S.W + 0.7), new T.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false, opacity: 0.9, polygonOffset: true, polygonOffsetFactor: -4 }));
+    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; sh.renderOrder = 2; tilt.add(sh);
+
+    return { root, tilt, body, wheels, tailMat, headMat, model: null, spec: S, cabPaint: paint };
+  }
+
   G.buildCar = function (S, paint, detail) {
+    if (S.custom === 'piranha') return buildPiranha(S, paint, detail);
     const m = mats(), M = bodyModel(S);
     const root = new T.Group(), tilt = new T.Group(), body = new T.Group();
     root.add(tilt); tilt.add(body);
@@ -459,7 +714,7 @@
       }
       }
       const diff = new T.Mesh(new T.ShapeGeometry(rrect(S.W * 0.55, 0.07, 0.02)), m.gloss); onRear(diff, M.bot(-M.hl) + 0.04, 0);
-      for (const [z, y] of S.exhaust) for (const sgn of [-1, 1]) {
+      for (const [z, y] of S.exhaust) for (const sgn of S.exhaustSides || [-1, 1]) {
         const pipe = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, 0.16, 20, 1, true), m.chrome); pipe.rotation.z = Math.PI / 2;
         pipe.position.set(M.surfX(y, sgn * z, false) + 0.02, y, sgn * z); body.add(pipe);
         const inner = new T.Mesh(new T.CircleGeometry(0.04, 18), m.well); inner.position.set(pipe.position.x - 0.07, y, sgn * z); inner.rotation.y = -Math.PI / 2; body.add(inner);
