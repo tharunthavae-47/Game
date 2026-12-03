@@ -239,9 +239,9 @@
     <div id="menuLocations" class="menuScreen" hidden>
       <button class="menuBack" id="locationBack" type="button">‹ ZURÜCK</button>
       <span class="eyebrow">STARTPUNKT WÄHLEN</span><h2>Wo möchtest du starten?</h2>
-      <button class="locationChoice selected" type="button" aria-pressed="true"><span>LUZERN</span><small>Altstadt · Seebrücke · Vierwaldstättersee</small><b>✓</b></button>
-      <div class="locationChoice unavailable"><span>LITTAU</span><small>Wird mit einer späteren Kartenerweiterung freigeschaltet</small><b>IN PLANUNG</b></div>
-      <div class="locationChoice unavailable"><span>EMMEN</span><small>Wird mit einer späteren Kartenerweiterung freigeschaltet</small><b>IN PLANUNG</b></div>
+      <button class="locationChoice selected" data-start-location="luzern" type="button" aria-pressed="true"><span>LUZERN</span><small>Altstadt · Seebrücke · Vierwaldstättersee</small><b>✓</b></button>
+      <button class="locationChoice" data-start-location="littau" type="button" aria-pressed="false"><span>LITTAU</span><small>Start nahe Bahnhof Littau · westlicher Kartenrand</small><b>AUSWÄHLEN</b></button>
+      <button class="locationChoice" data-start-location="emmen" type="button" aria-pressed="false"><span>EMMEN</span><small>Start nahe Bahnhof Emmen · nördlicher Kartenrand</small><b>AUSWÄHLEN</b></button>
       <button id="go" disabled>LADE SPIELWELT …</button>
     </div>
     <div id="menuSettingsPanel" class="menuScreen" hidden>
