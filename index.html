@@ -94,6 +94,7 @@
   .pedal span:first-child { font-size: 27px; line-height: 1; }
   .gas { background: linear-gradient(155deg, #238a58, #10432f); }
   .brake { background: linear-gradient(155deg, #c13d45, #5b171e); }
+  .handbrake { background: linear-gradient(155deg, #b77924, #634015); }
   .touch button:active, .touch button.pressed { filter: brightness(1.35); transform: translateY(2px); }
   #rotateHint { display: none; position: fixed; z-index: 20; inset: 0; background: #080d15; color: white; align-items: center; justify-content: center; text-align: center; padding: 24px; }
   #rotateHint .rotateCard { max-width: 280px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
@@ -161,6 +162,7 @@
       <button class="steerBtn" data-key="KeyD" aria-label="Nach rechts lenken">›</button>
     </div>
     <div class="touchGroup">
+      <button class="pedal handbrake" data-key="Space" aria-label="Handbremse gedrückt halten"><span>✋</span><span>HANDBREMSE</span></button>
       <button class="pedal brake" data-key="KeyS" aria-label="Bremse gedrückt halten"><span>▾</span><span>BREMSE</span></button>
       <button class="pedal gas" data-key="KeyW" aria-label="Gas gedrückt halten"><span>▴</span><span>GAS</span></button>
     </div>
