@@ -436,6 +436,7 @@
         await screen.orientation.lock('landscape');
       } catch (_) { /* Some mobile browsers require manual rotation. */ }
     }
+    document.body.classList.add('game-active');
     $('start').hidden = true; $('hud').hidden = false; running = true; camera.fov = 62; camera.clearViewOffset();
     camera.position.set(P.x - Math.cos(P.h) * 8, P.y + 3, P.z - Math.sin(P.h) * 8);
     toast('Willkommen in Luzern', G.CARS[carIdx].name);
