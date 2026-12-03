@@ -232,14 +232,18 @@
       const type = r[0], name = r[1], flag = r[2]; if (flag === 2) return;
       const pts = ptsOf(r, 3); if (pts.length < 2) return;
       const w = ROAD_W[type];
-      const sp = subdiv(pts, 5);
+      // Finer road sampling keeps each road segment close to the terrain triangles,
+      // especially on steep slopes where long quads can cut through the ground.
+      const sp = subdiv(pts, 2.5);
       const old = Math.hypot(pts[0][0] - OT[0], pts[0][1] - OT[1]) < 330;
-      if (type <= 4) { ribbon('side', sp, w + 5, 0.09, 0.28); disc('side', sp[0], (w + 5) / 2, 0.09, 0.28); disc('side', sp[sp.length - 1], (w + 5) / 2, 0.09, 0.28); }
+      // Keep the shoulder narrow: a very wide second ribbon looks like a raised,
+      // separate floor on hills. Both layers follow the same sampled terrain.
+      if (type <= 4) { ribbon('side', sp, w + 2, 0.12, 0.28); disc('side', sp[0], (w + 2) / 2, 0.12, 0.28); disc('side', sp[sp.length - 1], (w + 2) / 2, 0.12, 0.28); }
       const surf = type === 7 ? 'wood' : type === 6 || (old && type >= 3) ? 'cobble' : 'asph';
       const asphaltTone = 0.76 + G.hash(ri) * 0.08; const tint = surf === 'asph' ? [asphaltTone, asphaltTone, asphaltTone * 1.02] : WHITE;
       const sw = type === 7 ? 4.2 : w;
-      ribbon(surf, sp, sw, 0.13, surf === 'cobble' ? 0.35 : 0.14, tint);
-      if (type !== 7) { disc(surf, sp[0], sw / 2, 0.13, surf === 'cobble' ? 0.35 : 0.14, tint); disc(surf, sp[sp.length - 1], sw / 2, 0.13, surf === 'cobble' ? 0.35 : 0.14, tint); }
+      ribbon(surf, sp, sw, 0.19, surf === 'cobble' ? 0.35 : 0.14, tint);
+      if (type !== 7) { disc(surf, sp[0], sw / 2, 0.19, surf === 'cobble' ? 0.35 : 0.14, tint); disc(surf, sp[sp.length - 1], sw / 2, 0.19, surf === 'cobble' ? 0.35 : 0.14, tint); }
       if (type <= 2 && !old) markings(sp, type, w, ri);
       const road = { type, name, w, pts, idx: roads.length, bridge: flag === 1 };
       roads.push(road);
