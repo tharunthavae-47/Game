@@ -329,7 +329,7 @@
     const S = mini.width, MS = W.MS, cx = S / 2;
     mctx.save(); mctx.clearRect(0, 0, S, S); mctx.beginPath(); mctx.arc(cx, cx, cx - 2, 0, 7); mctx.clip();
     mctx.fillStyle = '#7fb3d5'; mctx.fillRect(0, 0, S, S);
-    mctx.translate(cx, cx); mctx.rotate(-Math.PI / 2 - P.h); mctx.scale(0.88, 0.88);
+    mctx.translate(cx, cx); mctx.rotate(-Math.PI / 2 - P.h); mctx.scale(0.52, 0.52);
     mctx.drawImage(W.minimap, -(P.x - W.CB.x0) * MS, -(P.z - W.CB.z0) * MS);
     const dot = (x, z, col, r) => { mctx.fillStyle = col; mctx.beginPath(); mctx.arc((x - P.x) * MS, (z - P.z) * MS, r, 0, 7); mctx.fill(); };
     for (const c of traffic) dot(c.x, c.z, '#3d4148', 2.2);
