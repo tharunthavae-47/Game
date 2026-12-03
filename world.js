@@ -218,7 +218,7 @@
       const dashed = (off) => { for (let d = trim; d < total - trim; d += 9) lineRange(pts, cum, d, Math.min(d + 3, total - trim), off, 0.15, WL); };
       if (type === 0) { lineRange(pts, cum, trim, total - trim, -0.14, 0.12, WL); lineRange(pts, cum, trim, total - trim, 0.14, 0.12, WL); dashed(-3); dashed(3); }
       else dashed(0);
-      if (type <= 1) { lineRange(pts, cum, trim, total - trim, -(w / 2 - 0.45), 0.15, WL); lineRange(pts, cum, trim, total - trim, w / 2 - 0.45, 0.15, WL); }
+      if (type <= 2) { lineRange(pts, cum, trim, total - trim, -(w / 2 - 0.42), 0.17, WL); lineRange(pts, cum, trim, total - trim, w / 2 - 0.42, 0.17, WL); }
       if (total > 45) for (const [k, d0] of [[1, 3.5], [2, total - 7.5]]) {
         if (G.hash(seed * 3.7 + k) > 0.45) continue;
         for (let o = -w / 2 + 0.6; o < w / 2 - 0.5; o += 1.0) lineRange(pts, cum, d0, d0 + 4, o + 0.25, 0.5, YL);
@@ -236,7 +236,7 @@
       const old = Math.hypot(pts[0][0] - OT[0], pts[0][1] - OT[1]) < 330;
       if (type <= 4) { ribbon('side', sp, w + 5, 0.09, 0.28); disc('side', sp[0], (w + 5) / 2, 0.09, 0.28); disc('side', sp[sp.length - 1], (w + 5) / 2, 0.09, 0.28); }
       const surf = type === 7 ? 'wood' : type === 6 || (old && type >= 3) ? 'cobble' : 'asph';
-      const tint = surf === 'asph' ? [0.92 + G.hash(ri) * 0.12, 0.92 + G.hash(ri) * 0.12, 0.94 + G.hash(ri) * 0.12] : WHITE;
+      const asphaltTone = 0.76 + G.hash(ri) * 0.08; const tint = surf === 'asph' ? [asphaltTone, asphaltTone, asphaltTone * 1.02] : WHITE;
       const sw = type === 7 ? 4.2 : w;
       ribbon(surf, sp, sw, 0.13, surf === 'cobble' ? 0.35 : 0.14, tint);
       if (type !== 7) { disc(surf, sp[0], sw / 2, 0.13, surf === 'cobble' ? 0.35 : 0.14, tint); disc(surf, sp[sp.length - 1], sw / 2, 0.13, surf === 'cobble' ? 0.35 : 0.14, tint); }
