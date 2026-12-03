@@ -3,7 +3,7 @@
 
   G.CARS = [
     {
-      id: 'e92', name: 'BMW 335i Coupé', short: '335i', info: '306 PS · 0–100 in 5,5 s · 250 km/h', plate: 'LU 335 35',
+      id: 'e92', name: 'BMW 335i Coupé', short: '335i', info: '306 PS · 0–100 in 5,5 s · 250 km/h', plate: 'LU 214566',
       L: 4.61, W: 1.78, wb: 2.76, R: 0.335, tireW: 0.245, track: 1.52, xF: 1.515,
       planP: 4.5, secN: 3.2, tumble: 0.06,
       top: [[-2.305, 0.6], [-2.29, 0.8], [-2.22, 0.93], [-2.05, 0.985], [-1.6, 1.0], [-1.0, 0.985], [0.2, 0.955], [0.9, 0.92], [1.5, 0.86], [1.95, 0.79], [2.2, 0.72], [2.29, 0.64], [2.305, 0.52]],
@@ -18,7 +18,7 @@
       brand: 'bmw', gears: [0, 62, 102, 142, 182, 222, 260], pops: 0.08,
     },
     {
-      id: 'f98', name: 'BMW X4 M Competition', short: 'X4 M', info: '510 PS · 0–100 in 3,8 s · 285 km/h', plate: 'LU 44 M',
+      id: 'f98', name: 'BMW X4 M Competition', short: 'X4 M', info: '510 PS · 0–100 in 3,8 s · 285 km/h', plate: 'LU 214055',
       L: 4.76, W: 1.93, wb: 2.864, R: 0.375, tireW: 0.275, track: 1.62, xF: 1.51,
       planP: 4.0, secN: 3.0, tumble: 0.07,
       top: [[-2.38, 0.8], [-2.36, 1.0], [-2.28, 1.1], [-2.1, 1.14], [-1.6, 1.155], [-0.9, 1.15], [0.2, 1.12], [0.9, 1.08], [1.5, 1.02], [1.95, 0.96], [2.22, 0.9], [2.33, 0.8], [2.38, 0.62]],
@@ -65,7 +65,7 @@
       brand: 'volvo', gears: [0, 55, 95, 140, 185, 225, 260], redline: 6500, pops: 0.04,
     },
     {
-      id: 'c4p', name: 'Citroën Grand C4 Picasso', short: 'C4 Picasso', info: '2.0 HDi · 150 PS · 7 Sitze · 0–100 in 10,6 s · 200 km/h', plate: 'LU 7 4477',
+      id: 'c4p', name: 'Citroën Grand C4 Picasso', short: 'C4 Picasso', info: '2.0 HDi · 150 PS · 7 Sitze · 0–100 in 10,6 s · 200 km/h', plate: 'LU 160931',
       L: 4.59, W: 1.83, wb: 2.728, R: 0.33, tireW: 0.215, track: 1.53, xF: 1.375,
       planP: 4.2, secN: 3.3, tumble: 0.08,
       top: [[-2.295, 0.75], [-2.29, 1.0], [-2.25, 1.08], [-2.0, 1.1], [-1.0, 1.07], [0.0, 1.03], [0.8, 0.98], [1.3, 0.93], [1.75, 0.86], [2.05, 0.77], [2.23, 0.67], [2.295, 0.55]],
