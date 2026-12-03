@@ -462,6 +462,17 @@
     if ($('garageModal').hidden) return;
     if (applyChoice) {
       carIdx = garageChoiceIdx; colorIdx = 0; makePlayer();
+      // Reinitialize the gameplay camera exactly like when the game starts.
+      // This prevents the previous camera orbit/smoothing state from framing
+      // the newly selected vehicle off-center.
+      camMode = 0;
+      camYaw = P.h;
+      camera.clearViewOffset();
+      camera.position.set(P.x - Math.cos(P.h) * 8, P.y + 3, P.z - Math.sin(P.h) * 8);
+      camera.lookAt(P.x, P.y + 1.1, P.z);
+      camera.fov = 62;
+      camera.updateProjectionMatrix();
+      camPos.set(P.x - Math.cos(P.h) * (6.4 + G.CARS[carIdx].L * 0.1), P.y + 2, P.z - Math.sin(P.h) * (6.4 + G.CARS[carIdx].L * 0.1));
       toast(G.CARS[carIdx].name, 'Fahrzeug gewechselt');
     }
     $('garageModal').hidden = true;
