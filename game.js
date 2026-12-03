@@ -324,11 +324,11 @@
     const lateralLimit = Math.max(2.2, grip * (PH.heavy ? 1.7 : 2.15));
     const gripUse = G.clamp(lateralLimit / Math.max(lateralLimit, lateralDemand), 0.28, 1);
     const driftFactor = hb ? 0.24 : gripUse;
+    let yaw = (vf / S.wb) * Math.tan(ang) * PH.yawK;
+    yaw *= G.clamp(lateralLimit / Math.max(lateralLimit, lateralDemand), 0.32, 1);
     vr *= Math.exp(-grip * (hb ? 0.24 : 1) * dt);
     // Bei starkem Lenkeinschlag und Handbremse darf das Heck kontrolliert ausbrechen.
     vr += G.clamp(-yaw * vf * (1 - driftFactor) * 0.42, -10, 10) * dt;
-    let yaw = (vf / S.wb) * Math.tan(ang) * PH.yawK;
-    yaw *= G.clamp(lateralLimit / Math.max(lateralLimit, lateralDemand), 0.32, 1);
     if (hb) yaw *= 1.22;
     P.h += yaw * dt; P.yaw = yaw;
     P.vx = fx * vf + rx * vr; P.vz = fz * vf + rz * vr;
