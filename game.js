@@ -160,7 +160,9 @@
   }
 
   const keys = {};
-  const k = (...c) => c.some((x) => keys[x]);
+  const touchKeys = {};
+  const touchPointers = new Map();
+  const k = (...c) => c.some((x) => keys[x] || (touchKeys[x] && touchKeys[x].size > 0));
   addEventListener('keydown', (e) => {
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     if (keys[e.code]) return; keys[e.code] = true;
@@ -176,11 +178,37 @@
   addEventListener('keyup', (e) => { keys[e.code] = false; });
   document.querySelectorAll('[data-key]').forEach((b) => {
     const code = b.dataset.key;
-    const on = (e) => { e.preventDefault(); keys[code] = true; b.classList.add('pressed'); if (b.setPointerCapture) b.setPointerCapture(e.pointerId); };
-    const off = (e) => { e.preventDefault(); keys[code] = false; b.classList.remove('pressed'); };
-    b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
+    if (!touchKeys[code]) touchKeys[code] = new Set();
+    const release = (pointerId) => {
+      const held = touchPointers.get(pointerId);
+      if (!held) return;
+      held.keys.delete(code);
+      if (touchKeys[code]) touchKeys[code].delete(pointerId);
+      if (held.keys.size === 0) touchPointers.delete(pointerId);
+      if (touchKeys[code].size === 0) b.classList.remove('pressed');
+    };
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (!touchPointers.has(e.pointerId)) touchPointers.set(e.pointerId, { keys: new Set() });
+      touchPointers.get(e.pointerId).keys.add(code);
+      touchKeys[code].add(e.pointerId);
+      b.classList.add('pressed');
+      if (b.setPointerCapture) b.setPointerCapture(e.pointerId);
+    });
+    const off = (e) => { e.preventDefault(); release(e.pointerId); };
+    b.addEventListener('pointerup', off);
+    b.addEventListener('pointercancel', off);
+    b.addEventListener('lostpointercapture', (e) => release(e.pointerId));
     b.addEventListener('contextmenu', (e) => e.preventDefault());
   });
+  const releaseAllTouchKeys = () => {
+    touchPointers.clear();
+    Object.values(touchKeys).forEach((set) => set.clear());
+    document.querySelectorAll('[data-key].pressed').forEach((b) => b.classList.remove('pressed'));
+  };
+  addEventListener('blur', releaseAllTouchKeys);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAllTouchKeys(); });
 
   function free(x, z, h) {
     const S = pc.spec, c = Math.cos(h), s = Math.sin(h), hl = S.L * 0.47, hw = S.W * 0.44;
