@@ -316,9 +316,20 @@
     vf -= 9.81 * Math.sin(P.pitch) * dt;
     P.steer += ((rt ? 1 : 0) - (lf ? 1 : 0) - P.steer) * Math.min(1, dt * 7);
     const ang = P.steer * (PH.steer / (1 + Math.abs(vf) / 17));
-    const grip = (hb ? PH.hbGrip : PH.grip) * (onRoad ? 1 : PH.offGrip ?? 0.7);
-    vr *= Math.exp(-grip * dt);
-    let yaw = (vf / S.wb) * Math.tan(ang) * PH.yawK; if (hb) yaw *= 1.4;
+    // Reifenmodell: Grip sinkt bei hoher Querlast und abseits der Strasse.
+    const baseGrip = (hb ? PH.hbGrip : PH.grip) * (onRoad ? 1 : PH.offGrip ?? 0.7);
+    const speedGrip = 1 / (1 + Math.max(0, Math.abs(vf) - 24) * 0.006);
+    const grip = baseGrip * speedGrip;
+    const lateralDemand = Math.abs(vf * vf * Math.tan(ang) / Math.max(1.2, S.wb));
+    const lateralLimit = Math.max(2.2, grip * (PH.heavy ? 1.7 : 2.15));
+    const gripUse = G.clamp(lateralLimit / Math.max(lateralLimit, lateralDemand), 0.28, 1);
+    const driftFactor = hb ? 0.24 : gripUse;
+    vr *= Math.exp(-grip * (hb ? 0.24 : 1) * dt);
+    // Bei starkem Lenkeinschlag und Handbremse darf das Heck kontrolliert ausbrechen.
+    vr += G.clamp(-yaw * vf * (1 - driftFactor) * 0.42, -10, 10) * dt;
+    let yaw = (vf / S.wb) * Math.tan(ang) * PH.yawK;
+    yaw *= G.clamp(lateralLimit / Math.max(lateralLimit, lateralDemand), 0.32, 1);
+    if (hb) yaw *= 1.22;
     P.h += yaw * dt; P.yaw = yaw;
     P.vx = fx * vf + rx * vr; P.vz = fz * vf + rz * vr;
     P.slip = Math.abs(vr);
@@ -343,7 +354,17 @@
     pc.root.position.set(P.x, P.y, P.z); pc.root.rotation.y = -P.h;
     pc.tilt.rotation.set(-P.roll, 0, P.pitch);
     pc.body.rotation.set(P.br, 0, P.bp);
-    for (const w of pc.wheels) { w.spin.rotation.z -= (vf * dt) / S.R; if (w.front) w.pivot.rotation.y = -ang * (w.steerK ?? 1); }
+    for (const w of pc.wheels) {
+      w.spin.rotation.z -= (vf * dt) / S.R;
+      if (w.front) w.pivot.rotation.y = -ang * (w.steerK ?? 1);
+      // Einzelrad-Aufhängung: jedes Rad folgt Unebenheiten mit begrenztem Federweg.
+      const wx = P.x + Math.cos(P.h) * w.pivot.position.x - Math.sin(P.h) * w.pivot.position.z;
+      const wz = P.z + Math.sin(P.h) * w.pivot.position.x + Math.cos(P.h) * w.pivot.position.z;
+      const roadDelta = G.clamp(G.groundY(wx, wz) - G.groundY(P.x, P.z), -0.16, 0.16);
+      const targetSuspension = S.R + roadDelta;
+      w.suspensionY = (w.suspensionY ?? S.R) + (targetSuspension - (w.suspensionY ?? S.R)) * Math.min(1, dt * 10);
+      w.pivot.position.y = w.suspensionY;
+    }
     pc.tailMat.emissiveIntensity = P.brake ? 6 : TIMES[ti].night ? 2.2 : 0.9;
     pc.headMat.emissiveIntensity = TIMES[ti].night ? 5 : 1.8;
   }
