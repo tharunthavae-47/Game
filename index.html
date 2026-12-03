@@ -20,7 +20,10 @@
   .eyebrow { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--m1); font-weight: 600; }
   h1 { margin: 0; font-size: clamp(32px, 5vw, 46px); line-height: 1.05; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
   .lead { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.55; text-wrap: pretty; }
-  #cars { display: flex; flex-direction: column; gap: 8px; }
+  #cars { display: flex; flex-direction: column; gap: 8px; max-height: 34vh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding-right: 4px; }
+  #cars::-webkit-scrollbar { width: 5px; }
+  #cars::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.3); border-radius: 5px; }
+  .carCard { flex: 0 0 auto; }
   .carCard { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,0.04); color: var(--text); font: inherit; cursor: pointer; }
   .carCard[aria-checked="true"] { border-color: var(--blue); background: rgba(28,105,212,0.18); }
   .carTitle { font-weight: 600; font-size: 16px; }
