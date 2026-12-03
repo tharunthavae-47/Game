@@ -433,11 +433,20 @@
 
   $('go').addEventListener('click', async () => {
     initAudio(); if (AU && AU.ctx.state === 'suspended') AU.ctx.resume();
-    if (matchMedia('(hover: none) and (pointer: coarse)').matches && screen.orientation && screen.orientation.lock) {
-      try {
-        if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
-        await screen.orientation.lock('landscape');
-      } catch (_) { /* Some mobile browsers require manual rotation. */ }
+    const isMobile = matchMedia('(hover: none) and (pointer: coarse)').matches;
+    if (isMobile) {
+      // Request fullscreen directly from the user's tap, independently of orientation-lock support.
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        try {
+          await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+        } catch (_) {
+          try { await document.documentElement.requestFullscreen(); } catch (_) { /* Browser may not allow webpage fullscreen. */ }
+        }
+      }
+      // Lock landscape where the browser and device permit it.
+      if (screen.orientation && screen.orientation.lock) {
+        try { await screen.orientation.lock('landscape'); } catch (_) { /* User can rotate manually. */ }
+      }
     }
     document.body.classList.add('game-active');
     $('start').hidden = true; $('hud').hidden = false; running = true; camera.fov = 62; camera.clearViewOffset();
