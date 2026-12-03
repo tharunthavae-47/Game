@@ -329,7 +329,7 @@
     const S = mini.width, MS = W.MS, cx = S / 2;
     mctx.save(); mctx.clearRect(0, 0, S, S); mctx.beginPath(); mctx.arc(cx, cx, cx - 2, 0, 7); mctx.clip();
     mctx.fillStyle = '#7fb3d5'; mctx.fillRect(0, 0, S, S);
-    mctx.translate(cx, cx); mctx.rotate(-Math.PI / 2 - P.h); mctx.scale(1.3, 1.3);
+    mctx.translate(cx, cx); mctx.rotate(-Math.PI / 2 - P.h); mctx.scale(0.88, 0.88);
     mctx.drawImage(W.minimap, -(P.x - W.CB.x0) * MS, -(P.z - W.CB.z0) * MS);
     const dot = (x, z, col, r) => { mctx.fillStyle = col; mctx.beginPath(); mctx.arc((x - P.x) * MS, (z - P.z) * MS, r, 0, 7); mctx.fill(); };
     for (const c of traffic) dot(c.x, c.z, '#3d4148', 2.2);
@@ -348,6 +348,7 @@
     for (const p of G.poiList) { const [px, py] = m(p.x, p.z); x.fillStyle = p.found ? '#fff' : '#1c69d4'; x.strokeStyle = '#0b1220'; x.lineWidth = 2; x.beginPath(); x.arc(px, py, 5, 0, 7); x.fill(); x.stroke(); x.fillStyle = '#0b1220'; x.fillText(p.name, px + 8, py + 4); }
     const [px, py] = m(P.x, P.z); x.save(); x.translate(px, py); x.rotate(P.h + Math.PI / 2); x.fillStyle = '#e4002b'; x.beginPath(); x.moveTo(0, -10); x.lineTo(7, 8); x.lineTo(0, 4); x.lineTo(-7, 8); x.closePath(); x.fill(); x.restore();
   }
+  $('miniWrap').addEventListener('click', toggleMap);
   $('bigmap').addEventListener('click', () => { $('bigmap').hidden = true; });
 
   let toastT = 0;
