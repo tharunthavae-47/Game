@@ -170,8 +170,10 @@
   addEventListener('keyup', (e) => { keys[e.code] = false; });
   document.querySelectorAll('[data-key]').forEach((b) => {
     const code = b.dataset.key;
-    const on = (e) => { e.preventDefault(); keys[code] = true; }, off = (e) => { e.preventDefault(); keys[code] = false; };
-    b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
+    const on = (e) => { e.preventDefault(); keys[code] = true; b.classList.add('pressed'); if (b.setPointerCapture) b.setPointerCapture(e.pointerId); };
+    const off = (e) => { e.preventDefault(); keys[code] = false; b.classList.remove('pressed'); };
+    b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
   });
 
   function free(x, z, h) {
@@ -426,8 +428,14 @@
     frame();
   }, 40);
 
-  $('go').addEventListener('click', () => {
+  $('go').addEventListener('click', async () => {
     initAudio(); if (AU && AU.ctx.state === 'suspended') AU.ctx.resume();
+    if (matchMedia('(hover: none) and (pointer: coarse)').matches && screen.orientation && screen.orientation.lock) {
+      try {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+        await screen.orientation.lock('landscape');
+      } catch (_) { /* Some mobile browsers require manual rotation. */ }
+    }
     $('start').hidden = true; $('hud').hidden = false; running = true; camera.fov = 62; camera.clearViewOffset();
     camera.position.set(P.x - Math.cos(P.h) * 8, P.y + 3, P.z - Math.sin(P.h) * 8);
     toast('Willkommen in Luzern', G.CARS[carIdx].name);
