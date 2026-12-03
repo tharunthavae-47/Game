@@ -57,11 +57,31 @@
   .help kbd { font-family: 'Geist Mono', monospace; font-size: 11px; background: rgba(255,255,255,0.12); border-radius: 4px; padding: 1px 5px; }
   #bigmap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(5,8,12,0.6); pointer-events: auto; }
   #bigmapCanvas { border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
-  .touch { display: none; position: absolute; bottom: 120px; left: 0; right: 0; padding: 0 16px; justify-content: space-between; pointer-events: auto; }
-  .touch div { display: flex; gap: 10px; }
-  .touch button { width: 64px; height: 64px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: #fff; font: 600 13px Geist, sans-serif; touch-action: none; }
-  @media (hover: none) and (pointer: coarse) { .touch { display: flex; } .help { display: none; } }
-  @media (max-width: 640px) { #miniWrap { width: 120px; height: 120px; } .speedo { width: 180px; } #kmh { font-size: 40px; } #start { padding: 14px; } .startCard { padding: 18px; } }
+  .touch { display: none; position: fixed; z-index: 5; inset: auto 0 max(12px, env(safe-area-inset-bottom)) 0; padding: 0 max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left)); align-items: flex-end; justify-content: space-between; pointer-events: none; }
+  .touchGroup { display: flex; align-items: flex-end; gap: 12px; pointer-events: auto; }
+  .touch button { border: 1px solid rgba(255,255,255,.3); color: #fff; font: 700 15px Geist, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; box-shadow: 0 5px 18px rgba(0,0,0,.38), inset 0 1px rgba(255,255,255,.16); }
+  .steerBtn { width: clamp(58px, 9vw, 76px); height: clamp(58px, 9vw, 76px); border-radius: 50%; background: linear-gradient(145deg, rgba(66,83,105,.94), rgba(15,22,32,.96)); font-size: 30px !important; }
+  .pedal { width: clamp(72px, 11vw, 94px); height: clamp(94px, 15vh, 122px); border-radius: 15px 15px 22px 22px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 7px; letter-spacing: .08em; }
+  .pedal span:first-child { font-size: 27px; line-height: 1; }
+  .gas { background: linear-gradient(155deg, #238a58, #10432f); }
+  .brake { background: linear-gradient(155deg, #c13d45, #5b171e); }
+  .touch button:active, .touch button.pressed { filter: brightness(1.35); transform: translateY(2px); }
+  #rotateHint { display: none; position: fixed; z-index: 20; inset: 0; background: #080d15; color: white; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+  #rotateHint .rotateCard { max-width: 280px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  #rotateHint .rotateIcon { font-size: 58px; animation: rotatePhone 1.8s ease-in-out infinite; }
+  @keyframes rotatePhone { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(90deg); } }
+  @media (hover: none) and (pointer: coarse) {
+    .touch { display: flex; } .help { display: none; }
+    #miniWrap { width: 108px; height: 108px; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
+    .tl { top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); min-width: 150px; padding: 8px 10px; }
+    .tl #streetName { font-size: 15px; } .speedo { right: 12px; bottom: 112px; width: 145px; padding: 8px 10px; gap: 5px; }
+    #kmh { font-size: 34px; } #gear { font-size: 20px; }
+  }
+  @media (hover: none) and (pointer: coarse) and (orientation: portrait) {
+    #rotateHint { display: flex; }
+    .touch { display: none; }
+  }
+  @media (max-width: 640px) { #start { padding: 14px; } .startCard { padding: 18px; } }
 </style>
 <script src="./data.js"></script>
 <script src="./dem.js"></script>
@@ -105,10 +125,17 @@
     <kbd>C</kbd> Kamera · <kbd>V</kbd> Auto wechseln · <kbd>N</kbd> Tageszeit · <kbd>G</kbd> Grafik<br>
     <kbd>M</kbd> Karte · <kbd>H</kbd> Hupe · <kbd>R</kbd> Zurück auf Strasse · <kbd>T</kbd> Ton
   </div>
-  <div class="touch">
-    <div><button data-key="KeyA" aria-label="Links">Links</button><button data-key="KeyD" aria-label="Rechts">Rechts</button></div>
-    <div><button data-key="Space" aria-label="Handbremse">HB</button><button data-key="KeyS" aria-label="Bremsen">Bremse</button><button data-key="KeyW" aria-label="Gas">Gas</button></div>
+  <div class="touch" aria-label="Mobile Fahrzeugsteuerung">
+    <div class="touchGroup">
+      <button class="steerBtn" data-key="KeyA" aria-label="Nach links lenken">‹</button>
+      <button class="steerBtn" data-key="KeyD" aria-label="Nach rechts lenken">›</button>
+    </div>
+    <div class="touchGroup">
+      <button class="pedal brake" data-key="KeyS" aria-label="Bremse gedrückt halten"><span>▾</span><span>BREMSE</span></button>
+      <button class="pedal gas" data-key="KeyW" aria-label="Gas gedrückt halten"><span>▴</span><span>GAS</span></button>
+    </div>
   </div>
+  <div id="rotateHint" aria-live="polite"><div class="rotateCard"><div class="rotateIcon">📱</div><strong>Bitte Handy drehen</strong><span>Drave47 wird im Querformat gespielt.</span></div></div>
   <div id="bigmap" hidden><canvas id="bigmapCanvas" aria-label="Stadtkarte Luzern"></canvas></div>
 </div>
 
