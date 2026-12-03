@@ -94,6 +94,9 @@
     scene.add(pc.root);
     for (const sp of spots) { sp.position.set(S.L / 2 - 0.3, S.lampY || 0.75, sp.userData.side * 0.6); sp.target.position.set(S.L / 2 + 25, -2, sp.userData.side * 2); pc.root.add(sp); pc.root.add(sp.target); }
     $('carName').textContent = S.name;
+    $('weapon').hidden = !pc.turret;
+    document.body.classList.toggle('has-turret', !!pc.turret);
+    if (pc.turret) { pc.turret.rotation.y = GUN.yaw; GUN.ui = ''; }
   }
 
   const traffic = [];
@@ -120,6 +123,7 @@
     const px = a[0] + fx * c.t, pz = a[1] + fz * c.t;
     const dx = P.x - px, dz = P.z - pz, along = dx * fx + dz * fz, lat = dx * -fz + dz * fx;
     let tgt = c.target; if (along > 0 && along < 12 && Math.abs(lat - c.road.w * 0.25) < 2.4) tgt = 0;
+    if (c.stunned > 0) { c.stunned -= dt; tgt = 0; }
     c.speed += (tgt - c.speed) * Math.min(1, dt * (tgt < c.speed ? 4 : 1.2));
     let rem = c.speed * dt, guard = 0;
     while (rem > 0 && guard++ < 20) {
@@ -185,6 +189,87 @@
   }
   let shake = 0;
   function impact(v) { shake = Math.min(1, v / 18); if (AU) AU.crash(Math.min(1, v / 20)); }
+
+  const GUN = { ammo: 200, max: 200, reload: 0, reloadTime: 15, cd: 0, rate: 0.125, yaw: 0, turnSpeed: 1.25, flashT: 0, ui: '' };
+  const tracerGeo = new T.BoxGeometry(2.2, 0.05, 0.05), tracerMat = new T.MeshBasicMaterial({ color: 0xffc35a, toneMapped: false });
+  const bullets = [], puffs = [], puffGeo = new T.SphereGeometry(1, 8, 6), AXIS_X = new T.Vector3(1, 0, 0);
+  for (let i = 0; i < 48; i++) { const m = new T.Mesh(tracerGeo, tracerMat); m.visible = false; m.frustumCulled = false; scene.add(m); bullets.push({ m, p: new T.Vector3(), v: new T.Vector3(), life: 0 }); }
+  for (let i = 0; i < 40; i++) { const m = new T.Mesh(puffGeo, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false })); m.visible = false; scene.add(m); puffs.push({ m, t: 0, dur: 1, s0: 0, s1: 0, op: 1 }); }
+  let puffI = 0, bulletI = 0;
+  const mz = new T.Vector3(), mzB = new T.Vector3(), dirV = new T.Vector3(), stepV = new T.Vector3(), velN = new T.Vector3();
+  function puff(p, color, s0, s1, dur, op) {
+    const f = puffs[puffI++ % puffs.length];
+    f.m.position.copy(p); f.m.material.color.setHex(color); f.m.material.opacity = op; f.m.scale.setScalar(s0); f.m.visible = true;
+    Object.assign(f, { t: 0, dur, s0, s1, op });
+  }
+  function hitFx(p) { puff(p, 0xffb24a, 0.12, 0.45, 0.16, 1); puff(p, 0x8b8578, 0.25, 1.4, 0.9, 0.55); }
+  function fire() {
+    pc.root.updateMatrixWorld(true);
+    pc.turret.localToWorld(mz.copy(pc.muzzle));
+    pc.turret.localToWorld(mzB.copy(pc.muzzle).setX(pc.muzzle.x - 1));
+    dirV.subVectors(mz, mzB).normalize();
+    dirV.x += (Math.random() - 0.5) * 0.008; dirV.y += (Math.random() - 0.5) * 0.006; dirV.z += (Math.random() - 0.5) * 0.008; dirV.normalize();
+    const b = bullets[bulletI++ % bullets.length];
+    b.p.copy(mz); b.v.copy(dirV).multiplyScalar(340); b.v.x += P.vx; b.v.z += P.vz; b.life = 2.4; b.m.visible = true;
+    GUN.flashT = 0.045; shake = Math.max(shake, 0.05);
+    if (AU) AU.shot();
+  }
+  function updateBullets(dt) {
+    for (const b of bullets) {
+      if (b.life <= 0) continue;
+      b.life -= dt; b.v.y -= 4.9 * dt;
+      const n = Math.max(1, Math.ceil((b.v.length() * dt) / 3));
+      stepV.copy(b.v).multiplyScalar(dt / n);
+      let hit = false;
+      for (let i = 0; i < n && !hit; i++) {
+        b.p.add(stepV);
+        const gy = G.groundY(b.p.x, b.p.z);
+        if (b.p.y <= gy + 0.05) { b.p.y = gy + 0.1; hit = true; break; }
+        if (b.p.y < gy + 22 && G.cell(b.p.x, b.p.z) === 0) { hit = true; break; }
+        for (const c of traffic) {
+          const r = c.car.root.position;
+          if (b.p.y < r.y + 1.7 && Math.hypot(b.p.x - r.x, b.p.z - r.z) < 2.2) { c.speed = 0; c.stunned = 4; hit = true; break; }
+        }
+      }
+      if (hit || b.life <= 0) { if (hit) hitFx(b.p); b.life = 0; b.m.visible = false; continue; }
+      b.m.position.copy(b.p); b.m.quaternion.setFromUnitVectors(AXIS_X, velN.copy(b.v).normalize());
+    }
+    for (const f of puffs) {
+      if (!f.m.visible) continue;
+      f.t += dt; const k = f.t / f.dur;
+      if (k >= 1) { f.m.visible = false; continue; }
+      f.m.scale.setScalar(f.s0 + (f.s1 - f.s0) * k); f.m.material.opacity = f.op * (1 - k);
+      if (f.op < 1) f.m.position.y += dt * 0.6;
+    }
+  }
+  function updateGun(dt) {
+    updateBullets(dt);
+    if (!pc.turret) return;
+    GUN.yaw += ((k('KeyQ') ? 1 : 0) - (k('KeyE') ? 1 : 0)) * GUN.turnSpeed * dt;
+    pc.turret.rotation.y = GUN.yaw;
+    if (GUN.flashT > 0) { GUN.flashT -= dt; pc.flash.rotation.x = Math.random() * Math.PI; }
+    pc.flash.visible = GUN.flashT > 0;
+    const trigger = k('KeyF');
+    GUN.cd = trigger ? GUN.cd - dt : Math.max(0, GUN.cd - dt);
+    if (GUN.reload > 0) {
+      GUN.reload -= dt;
+      if (GUN.reload <= 0) { GUN.reload = 0; GUN.ammo = GUN.max; GUN.cd = 0; toast('Feuerbereit', 'MG nachgeladen'); }
+    } else {
+      while (trigger && GUN.cd <= 0 && GUN.ammo > 0) {
+        GUN.cd += GUN.rate; GUN.ammo--; fire();
+        if (GUN.ammo === 0) { GUN.reload = GUN.reloadTime; toast('Nachladen · 15 Sekunden', 'Munition leer'); }
+      }
+    }
+    const reloading = GUN.reload > 0;
+    $('ammoFill').style.transform = `scaleX(${(reloading ? 1 - GUN.reload / GUN.reloadTime : GUN.ammo / GUN.max).toFixed(3)})`;
+    const ui = GUN.ammo + (reloading ? '|' + Math.ceil(GUN.reload) : '');
+    if (ui !== GUN.ui) {
+      GUN.ui = ui;
+      $('ammo').innerHTML = `${GUN.ammo}<small> / ${GUN.max}</small>`;
+      $('reloadText').textContent = reloading ? `Nachladen … ${Math.ceil(GUN.reload)} s` : 'Feuerbereit';
+      $('weapon').classList.toggle('reloading', reloading);
+    }
+  }
   function physics(dt) {
     const S = pc.spec, PH = S.phys;
     const up = k('KeyW', 'ArrowUp'), dn = k('KeyS', 'ArrowDown'), lf = k('KeyA', 'ArrowLeft'), rt = k('KeyD', 'ArrowRight'), hb = k('Space'), boost = k('ShiftLeft', 'ShiftRight');
@@ -309,7 +394,17 @@
       const h1 = ctx.createOscillator(), h2 = ctx.createOscillator(); h1.type = h2.type = 'square'; h1.frequency.value = 415; h2.frequency.value = 523; const hg = ctx.createGain(); hg.gain.value = 0; h1.connect(hg); h2.connect(hg); hg.connect(master);
       [o1, o2, o3, turbo, noise, h1, h2].forEach((o) => o.start());
       AU = { ctx, master, filt, eg, o1, o2, o3, tg, turbo, sg, pg, wg, hg, popT: 0,
-        crash(v) { const t = ctx.currentTime; const g = ctx.createGain(); g.gain.setValueAtTime(0.7 * v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; const s = ctx.createBufferSource(); s.buffer = nb; s.connect(f).connect(g).connect(master); s.start(t); s.stop(t + 0.55); } };
+        crash(v) { const t = ctx.currentTime; const g = ctx.createGain(); g.gain.setValueAtTime(0.7 * v, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; const s = ctx.createBufferSource(); s.buffer = nb; s.connect(f).connect(g).connect(master); s.start(t); s.stop(t + 0.55); },
+        shot() {
+          const t = ctx.currentTime;
+          const g = ctx.createGain(); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+          const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1300; f.Q.value = 0.7;
+          const s = ctx.createBufferSource(); s.buffer = nb; s.playbackRate.value = 0.8 + Math.random() * 0.3;
+          s.connect(f).connect(g).connect(master); s.start(t, Math.random()); s.stop(t + 0.18);
+          const o = ctx.createOscillator(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+          const og = ctx.createGain(); og.gain.setValueAtTime(0.55, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+          o.connect(og).connect(master); o.start(t); o.stop(t + 0.15);
+        } };
     } catch (e) { AU = null; }
   }
   let rpm = 900, gear = 1;
@@ -498,7 +593,7 @@
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, clock.getDelta()); time += dt;
     if (pc) {
-      if (running) { physics(dt); for (const c of traffic) updateAI(c, dt); updateHUD(dt); }
+      if (running) { physics(dt); for (const c of traffic) updateAI(c, dt); updateGun(dt); updateHUD(dt); }
       else { pc.root.position.set(P.x, P.y, P.z); pc.root.rotation.y = -P.h; }
       updateAudioAndGear(dt);
       updateCamera(dt, time); updateShadow();

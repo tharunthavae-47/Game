@@ -554,7 +554,12 @@
     const sh = new T.Mesh(new T.PlaneGeometry(S.L + 0.8, S.W + 0.7), new T.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false, opacity: 0.9, polygonOffset: true, polygonOffsetFactor: -4 }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; sh.renderOrder = 2; tilt.add(sh);
 
-    return { root, tilt, body, wheels, tailMat, headMat, model: null, spec: S, cabPaint: paint };
+    const flash = new T.Group(); flash.position.set(2.24, 0.38, 0.14); flash.visible = false; tur.add(flash);
+    const flashMat = new T.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.95, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false });
+    const core = new T.Mesh(new T.SphereGeometry(0.09, 10, 8), flashMat); core.scale.set(2.6, 1, 1); flash.add(core);
+    for (const a of [0, Math.PI / 2]) { const star = new T.Mesh(new T.PlaneGeometry(0.5, 0.26), flashMat); star.rotation.x = a; star.position.x = 0.12; flash.add(star); }
+
+    return { root, tilt, body, wheels, tailMat, headMat, model: null, spec: S, cabPaint: paint, turret: tur, muzzle: new T.Vector3(2.22, 0.38, 0.14), flash };
   }
 
   G.buildCar = function (S, paint, detail) {
