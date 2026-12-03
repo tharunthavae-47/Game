@@ -7,37 +7,23 @@
 
   function bucketMap() {
     const m = new Map();
-    m.at = (key) => { let b = m.get(key); if (!b) { b = { n: 0, cap: 0, p: null, nr: null, u: null, c: null }; m.set(key, b); } return b; };
+    m.at = (key) => { let b = m.get(key); if (!b) { b = { p: [], n: [], u: [], c: [] }; m.set(key, b); } return b; };
     return m;
   }
-  function grow(b) {
-    const cap = Math.max(96, b.cap * 2), re = (a, k) => { const o = new Float32Array(cap * k); if (a) o.set(a); return o; };
-    b.p = re(b.p, 3); b.nr = re(b.nr, 3); b.u = re(b.u, 2); b.c = re(b.c, 3); b.cap = cap;
-  }
-  function V(b, x, y, z, nx, ny, nz, u, v, col) {
-    if (b.n === b.cap) grow(b);
-    const i = b.n++, i3 = i * 3, i2 = i * 2;
-    b.p[i3] = x; b.p[i3 + 1] = y; b.p[i3 + 2] = z; b.nr[i3] = nx; b.nr[i3 + 1] = ny; b.nr[i3 + 2] = nz;
-    b.u[i2] = u; b.u[i2 + 1] = v; b.c[i3] = col[0]; b.c[i3 + 1] = col[1]; b.c[i3 + 2] = col[2];
-  }
+  function V(b, x, y, z, nx, ny, nz, u, v, col) { b.p.push(x, y, z); b.n.push(nx, ny, nz); b.u.push(u, v); b.c.push(col[0], col[1], col[2]); }
   function flush(map, matFor, parent, cast) {
     for (const [key, b] of map) {
-      if (!b.n) continue;
+      if (!b.p.length) continue;
       const g = new T.BufferGeometry();
-      g.setAttribute('position', new T.BufferAttribute(b.p.slice(0, b.n * 3), 3));
-      g.setAttribute('normal', new T.BufferAttribute(b.nr.slice(0, b.n * 3), 3));
-      g.setAttribute('uv', new T.BufferAttribute(b.u.slice(0, b.n * 2), 2));
-      g.setAttribute('color', new T.BufferAttribute(b.c.slice(0, b.n * 3), 3));
-      b.p = b.nr = b.u = b.c = null;
+      g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3));
+      g.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3));
+      g.setAttribute('uv', new T.Float32BufferAttribute(b.u, 2));
+      g.setAttribute('color', new T.Float32BufferAttribute(b.c, 3));
       g.computeBoundingSphere();
-      for (const name of ['position', 'normal', 'uv', 'color']) g.attributes[name].onUpload(releaseArray);
       const mesh = new T.Mesh(g, matFor(key.split('|')[0]));
       mesh.castShadow = cast; mesh.receiveShadow = true; parent.add(mesh);
     }
-    map.clear();
   }
-  // Static world geometry is never read back on the CPU, so free the JS copy once it lives on the GPU.
-  function releaseArray() { this.array = new this.array.constructor(0); }
   const hexRGB = (h) => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
   const WHITE = [1, 1, 1];
   const ptsOf = (arr, s) => { const o = []; for (let k = s; k + 1 < arr.length; k += 2) o.push([arr[k], arr[k + 1]]); return o; };
@@ -612,7 +598,6 @@
     flush(BB, (m) => facM[m], world, true);
     flush(KB, (m) => facM[m], world, true);
     flush(RB, (m) => roadMats[m], world, false);
-    bInfo.length = 0;
 
     const treeGroup = new T.Group(); world.add(treeGroup);
     function mergeColored(parts) {
