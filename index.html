@@ -2,153 +2,134 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OPEN ROAD — 3D Driving Prototype</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Luzern Drive – BMW Open World</title>
+<meta name="description" content="Fahre einen BMW 335i oder X4 M auf den echten Strassen von Luzern – mit echtem Gelände, See und Altstadt.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
-  *{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;font-family:Inter,Arial,sans-serif;color:#fff}
-  #game{position:fixed;inset:0} canvas{display:block}
-  .hud{position:fixed;z-index:2;pointer-events:none;text-shadow:0 2px 8px #000}
-  #brand{top:22px;left:26px;font-weight:900;letter-spacing:.16em;font-size:14px}
-  #brand span{display:block;color:#83e7ff;font-size:10px;letter-spacing:.3em;margin-top:5px}
-  #speed{right:26px;bottom:22px;text-align:right}
-  #speed strong{font-size:58px;line-height:1;font-weight:800;letter-spacing:-.06em}
-  #speed small{font-size:13px;color:#b8d8e2;letter-spacing:.18em;margin-left:7px}
-  #gear{font-size:14px;color:#83e7ff;margin-top:7px;letter-spacing:.2em}
-  #help{left:26px;bottom:24px;font-size:12px;line-height:1.8;color:#e0edf2}
-  #help b{color:#83e7ff}
-  #tip{top:22px;right:26px;font-size:11px;color:#e1edf2;text-align:right;line-height:1.6}
-  #start{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:linear-gradient(120deg,rgba(5,15,24,.88),rgba(5,20,29,.58))}
-  .panel{width:min(560px,calc(100% - 36px));padding:34px;border:1px solid rgba(155,225,245,.3);background:rgba(8,21,31,.88);backdrop-filter:blur(18px);box-shadow:0 25px 80px #0008}
-  .eyebrow{font-size:10px;letter-spacing:.32em;color:#83e7ff;font-weight:800}
-  h1{font-size:clamp(34px,7vw,62px);line-height:.95;letter-spacing:-.06em;margin:15px 0}
-  .panel p{color:#c2d3dc;line-height:1.6;font-size:14px}
-  button{margin-top:16px;border:0;background:#8cecff;color:#07131b;font-weight:900;letter-spacing:.12em;padding:15px 24px;cursor:pointer}
-  button:hover{background:#fff}
-  #loading{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);font-size:11px;color:#b8d8e2;z-index:4}
-  @media(max-width:600px){#help{font-size:10px;left:14px;bottom:14px}#speed{right:14px;bottom:14px}#speed strong{font-size:42px}#brand{left:14px;top:14px}#tip{right:14px;top:14px}}
+  :root { --bg: #0b0f16; --panel: rgba(11, 15, 22, 0.62); --line: rgba(255, 255, 255, 0.12); --text: #f2f4f7; --muted: #9aa4b2; --blue: #1c69d4; --m1: #6fb6ff; --m2: #2a3b8f; --m3: #e4002b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: Geist, system-ui, sans-serif; overflow: hidden; }
+  canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .stripe { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--m1) 0 33%, var(--m2) 33% 66%, var(--m3) 66% 100%); }
+  #start { position: fixed; inset: 0; display: flex; align-items: flex-end; justify-content: flex-start; padding: 28px; background: linear-gradient(90deg, rgba(8,11,16,0.85) 0%, rgba(8,11,16,0.35) 45%, rgba(8,11,16,0) 70%); }
+  #start[hidden], #hud[hidden], #bigmap[hidden] { display: none; }
+  .startCard { width: min(440px, 100%); padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+  .eyebrow { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--m1); font-weight: 600; }
+  h1 { margin: 0; font-size: clamp(32px, 5vw, 46px); line-height: 1.05; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
+  .lead { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.55; text-wrap: pretty; }
+  #cars { display: flex; flex-direction: column; gap: 8px; }
+  .carCard { display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,0.04); color: var(--text); font: inherit; cursor: pointer; }
+  .carCard[aria-checked="true"] { border-color: var(--blue); background: rgba(28,105,212,0.18); }
+  .carTitle { font-weight: 600; font-size: 16px; }
+  .carInfo { font-size: 13px; color: var(--muted); font-family: 'Geist Mono', monospace; }
+  .colorRow { display: flex; align-items: center; gap: 10px; }
+  #colors { display: flex; gap: 8px; }
+  .swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.25); cursor: pointer; padding: 0; }
+  .swatch[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px var(--blue); }
+  #colorName { font-size: 13px; color: var(--muted); }
+  #go { height: 48px; border: 0; border-radius: 10px; background: var(--blue); color: #fff; font: 600 16px Geist, sans-serif; cursor: pointer; }
+  #go:disabled { opacity: 0.55; cursor: wait; }
+  #go:focus-visible, .carCard:focus-visible, .swatch:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  #status { font-size: 13px; color: var(--muted); min-height: 18px; }
+  .credit { font-size: 12px; color: #7d8794; line-height: 1.4; }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  .tl { position: absolute; top: 16px; left: 16px; padding: 12px 16px; min-width: 200px; display: flex; flex-direction: column; gap: 4px; }
+  .tl .label { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); display: flex; gap: 8px; }
+  #streetName { font-size: 18px; font-weight: 600; }
+  #found, #carName { font-size: 12px; color: var(--muted); }
+  #miniWrap { position: absolute; top: 16px; right: 16px; width: 184px; height: 184px; border-radius: 50%; overflow: hidden; border: 2px solid rgba(255,255,255,0.7); box-shadow: 0 8px 30px rgba(0,0,0,0.35); }
+  #toast { position: absolute; top: 18px; left: 50%; transform: translate(-50%, -12px); opacity: 0; transition: opacity .3s, transform .3s; padding: 10px 18px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toastLabel { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--m1); }
+  #toastText { font-size: 17px; font-weight: 600; }
+  .speedo { position: absolute; right: 16px; bottom: 16px; width: 230px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .speedRow { display: flex; align-items: baseline; gap: 8px; }
+  #kmh { font-family: 'Geist Mono', monospace; font-size: 52px; font-weight: 700; line-height: 1; min-width: 3ch; }
+  .unit { font-size: 13px; color: var(--muted); }
+  #gear { margin-left: auto; font-family: 'Geist Mono', monospace; font-size: 26px; font-weight: 700; color: var(--m1); }
+  .rpm { height: 6px; background: rgba(255,255,255,0.12); border-radius: 3px; overflow: hidden; }
+  #rpmFill { height: 100%; background: var(--m1); transform-origin: left; transform: scaleX(0.1); }
+  #rpmFill.red { background: var(--m3); }
+  .help { position: absolute; left: 16px; bottom: 16px; padding: 10px 12px; font-size: 12px; color: #c9d1db; line-height: 1.9; max-width: 380px; }
+  .help kbd { font-family: 'Geist Mono', monospace; font-size: 11px; background: rgba(255,255,255,0.12); border-radius: 4px; padding: 1px 5px; }
+  #bigmap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(5,8,12,0.6); pointer-events: auto; }
+  #bigmapCanvas { border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+  .touch { display: none; position: absolute; bottom: 120px; left: 0; right: 0; padding: 0 16px; justify-content: space-between; pointer-events: auto; }
+  .touch div { display: flex; gap: 10px; }
+  .touch button { width: 64px; height: 64px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: #fff; font: 600 13px Geist, sans-serif; touch-action: none; }
+  @media (hover: none) and (pointer: coarse) { .touch { display: flex; } .help { display: none; } }
+  @media (max-width: 640px) { #miniWrap { width: 120px; height: 120px; } .speedo { width: 180px; } #kmh { font-size: 40px; } #start { padding: 14px; } .startCard { padding: 18px; } }
 </style>
+<script src="./data.js"></script>
+<script src="./dem.js"></script>
 <script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+{ "imports": { "three": "https://esm.sh/three@0.162.0" } }
 </script>
 </head>
 <body>
-<div id="game"></div>
-<div id="brand" class="hud">OPEN ROAD <span>FREE ROAM · 3D DRIVING</span></div>
-<div id="tip" class="hud">PROTOTYP 01<br>COUNTRYSIDE / DAYLIGHT</div>
-<div id="help" class="hud"><b>W / ↑</b> Beschleunigen &nbsp; <b>S / ↓</b> Bremsen<br><b>A D / ← →</b> Lenken &nbsp; <b>SPACE</b> Handbremse<br><b>R</b> Fahrzeug zurücksetzen &nbsp; <b>C</b> Kamera wechseln</div>
-<div id="speed" class="hud"><strong id="kmh">000</strong><small>KM/H</small><div id="gear">D&nbsp;&nbsp; DRIVE</div></div>
-<div id="loading">3D-Welt wird geladen …</div>
-<div id="start"><div class="panel"><div class="eyebrow">DEIN OPEN-WORLD-AUTOSPIEL</div><h1>OPEN<br>ROAD.</h1><p>Steig ein und erkunde die erste frei befahrbare 3D-Spielwelt. Fahre über Landstrassen, durch kleine Ortschaften und zwischen Hügeln hindurch.</p><p><b>Steuerung:</b> WASD oder Pfeiltasten · C für Kamerawechsel</p><button id="go">FAHRT STARTEN →</button></div></div>
+<canvas id="gl" aria-label="3D-Fahransicht von Luzern"></canvas>
+
+<div id="start">
+  <div class="panel startCard">
+    <div class="stripe" aria-hidden="true"></div>
+    <span class="eyebrow">Open World · Luzern, Schweiz</span>
+    <h1>Luzern Drive</h1>
+    <p class="lead">Echte Strassen, echtes Gelände und der Vierwaldstättersee – fahre über die Seebrücke, durch die Altstadt und hinauf zum Gütsch.</p>
+    <div id="cars" role="radiogroup" aria-label="Auto wählen"></div>
+    <div class="colorRow"><div id="colors" role="group" aria-label="Lackfarbe"></div><span id="colorName"></span></div>
+    <button id="go" disabled>Lade …</button>
+    <div id="status" role="status" aria-live="polite">Lade 3D-Engine …</div>
+    <div class="credit">Kartendaten © OpenStreetMap-Mitwirkende · Höhendaten: Mapzen Terrain Tiles</div>
+  </div>
+</div>
+
+<div id="hud" hidden>
+  <div class="panel tl">
+    <span class="label"><span id="tod">Goldene Stunde</span>·<span>Grafik <span id="qual">Hoch</span></span></span>
+    <span id="streetName">Luzern</span>
+    <span id="carName"></span>
+    <span id="found">Entdeckt: 0 / 12</span>
+  </div>
+  <div id="toast" class="panel" role="status" aria-live="polite"><span id="toastLabel"></span><span id="toastText"></span></div>
+  <div id="miniWrap"><canvas id="mini" width="184" height="184" aria-label="Minikarte"></canvas></div>
+  <div class="panel speedo">
+    <div class="stripe" aria-hidden="true"></div>
+    <div class="speedRow"><span id="kmh">0</span><span class="unit">km/h</span><span id="gear">N</span></div>
+    <div class="rpm" aria-hidden="true"><div id="rpmFill"></div></div>
+  </div>
+  <div class="panel help">
+    <kbd>W A S D</kbd> fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Shift</kbd> Boost<br>
+    <kbd>C</kbd> Kamera · <kbd>V</kbd> Auto wechseln · <kbd>N</kbd> Tageszeit · <kbd>G</kbd> Grafik<br>
+    <kbd>M</kbd> Karte · <kbd>H</kbd> Hupe · <kbd>R</kbd> Zurück auf Strasse · <kbd>T</kbd> Ton
+  </div>
+  <div class="touch">
+    <div><button data-key="KeyA" aria-label="Links">Links</button><button data-key="KeyD" aria-label="Rechts">Rechts</button></div>
+    <div><button data-key="Space" aria-label="Handbremse">HB</button><button data-key="KeyS" aria-label="Bremsen">Bremse</button><button data-key="KeyW" aria-label="Gas">Gas</button></div>
+  </div>
+  <div id="bigmap" hidden><canvas id="bigmapCanvas" aria-label="Stadtkarte Luzern"></canvas></div>
+</div>
+
+<script src="./lib.js"></script>
+<script src="./car.js"></script>
+<script src="./world.js"></script>
+<script src="./game.js"></script>
 <script type="module">
-import * as THREE from 'three';
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9bc8df);
-scene.fog = new THREE.Fog(0x9bc8df, 100, 650);
-const camera = new THREE.PerspectiveCamera(65, innerWidth/innerHeight, .1, 1200);
-const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.setSize(innerWidth,innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
-document.querySelector('#game').appendChild(renderer.domElement);
-
-scene.add(new THREE.HemisphereLight(0xd9efff,0x61744e,2.0));
-const sun = new THREE.DirectionalLight(0xfff0d5,3.1);
-sun.position.set(-80,130,70); sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);
-sun.shadow.camera.left=-180;sun.shadow.camera.right=180;sun.shadow.camera.top=180;sun.shadow.camera.bottom=-180;
-scene.add(sun);
-
-const mat=(color,roughness=1,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
-const grassMat=mat(0x668c4e), roadMat=mat(0x30363b), lineMat=mat(0xe9e6d8);
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(1400,1400),grassMat);ground.rotation.x=-Math.PI/2;ground.position.y=-.18;ground.receiveShadow=true;scene.add(ground);
-function road(x,z,w,d,rot=0){
- const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),roadMat);m.rotation.x=-Math.PI/2;m.rotation.z=rot;m.position.set(x,.005,z);m.receiveShadow=true;scene.add(m);
-}
-road(0,0,15,1000); road(0,0,1000,15); road(115,-130,11,300); road(-150,180,11,300);
-function dash(x,z,rot=0){const m=new THREE.Mesh(new THREE.BoxGeometry(.18,.025,5),lineMat);m.position.set(x,.035,z);m.rotation.y=rot;scene.add(m)}
-for(let z=-490;z<500;z+=15)dash(0,z);
-for(let x=-490;x<500;x+=15)dash(x,0,Math.PI/2);
-for(let i=0;i<75;i++){
- const x=(Math.random()-.5)*1100,z=(Math.random()-.5)*1100;
- if(Math.abs(x)<90||Math.abs(z)<90)continue;
- const r=18+Math.random()*42,h=7+Math.random()*25;
- const hill=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),grassMat);
- hill.scale.set(r,h,r*1.15);hill.position.set(x,h-2,z);hill.castShadow=true;hill.receiveShadow=true;scene.add(hill);
-}
-const trunkMat=mat(0x58402c),leafMats=[mat(0x315b37),mat(0x426f3d),mat(0x527c43)];
-function tree(x,z,s=1){
- const g=new THREE.Group();
- const t=new THREE.Mesh(new THREE.CylinderGeometry(.22*s,.34*s,2.8*s,7),trunkMat);t.position.y=1.4*s;t.castShadow=true;g.add(t);
- for(let j=0;j<3;j++){const crown=new THREE.Mesh(new THREE.ConeGeometry((2.0-j*.28)*s,3.1*s,8),leafMats[(Math.random()*3)|0]);crown.position.y=(3.2+j*1.05)*s;crown.castShadow=true;g.add(crown)}
- g.position.set(x,0,z);scene.add(g);
-}
-for(let i=0;i<210;i++){
- let x,z; do{x=(Math.random()-.5)*850;z=(Math.random()-.5)*850}while(Math.abs(x)<17||Math.abs(z)<17);
- tree(x,z,.7+Math.random()*.8);
-}
-const walls=[mat(0xd8cbb1),mat(0xc8d1d2),mat(0xd4b89c),mat(0xe1dfd1)],roof=mat(0x634c40);
-function house(x,z){
- const w=8+Math.random()*5,d=7+Math.random()*5,h=5+Math.random()*2,g=new THREE.Group();
- const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),walls[(Math.random()*walls.length)|0]);body.position.y=h/2;body.castShadow=true;body.receiveShadow=true;g.add(body);
- const r=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.78,3.5,4),roof);r.position.y=h+1.4;r.rotation.y=Math.PI/4;r.castShadow=true;g.add(r);
- const door=new THREE.Mesh(new THREE.BoxGeometry(1.2,2.5,.12),mat(0x554236));door.position.set(0,1.25,d/2+.07);g.add(door);
- g.position.set(x,0,z);scene.add(g);
-}
-for(let i=0;i<30;i++){const side=i%2?1:-1;house(side*(22+Math.random()*25),-250+i*17)}
-for(let i=0;i<22;i++){const side=i%2?1:-1;house(-250+i*18,side*(22+Math.random()*25))}
-const car=new THREE.Group();scene.add(car);
-const paint=mat(0x087dbe,.25,.72),glass=mat(0x152a38,.16,.25),rubber=mat(0x101215),rim=mat(0xb9c5ca,.24,.8),lamp=new THREE.MeshStandardMaterial({color:0xe8f6ff,emissive:0x8abbd6,emissiveIntensity:1.2});
-const body=new THREE.Mesh(new THREE.BoxGeometry(2.05,.62,4.35),paint);body.position.y=.85;body.castShadow=true;car.add(body);
-const hood=new THREE.Mesh(new THREE.BoxGeometry(1.98,.22,1.15),paint);hood.position.set(0,1.15,-1.42);car.add(hood);
-const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.78,1.95),glass);cabin.position.set(0,1.48,.15);cabin.castShadow=true;car.add(cabin);
-const roofMesh=new THREE.Mesh(new THREE.BoxGeometry(1.58,.12,1.15),paint);roofMesh.position.set(0,1.91,.1);car.add(roofMesh);
-const front=new THREE.Mesh(new THREE.BoxGeometry(1.55,.28,.08),mat(0x161c20));front.position.set(0,.67,-2.19);car.add(front);
-for(const x of [-.72,.72]){
- const light=new THREE.Mesh(new THREE.BoxGeometry(.42,.18,.08),lamp);light.position.set(x,.98,-2.2);car.add(light);
- const tail=new THREE.Mesh(new THREE.BoxGeometry(.42,.17,.08),mat(0xe22e24));tail.position.set(x,.94,2.2);car.add(tail);
-}
-const wheels=[];
-for(const x of [-1.04,1.04])for(const z of [-1.42,1.42]){
- const wheel=new THREE.Group();wheel.position.set(x,.53,z);
- const tire=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.3,20),rubber);tire.rotation.z=Math.PI/2;tire.castShadow=true;wheel.add(tire);
- const hub=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,.315,12),rim);hub.rotation.z=Math.PI/2;wheel.add(hub);
- car.add(wheel);wheels.push(wheel);
-}
-car.position.set(0,0,25);
-const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.code==='KeyC')cameraMode=(cameraMode+1)%2;if(e.code==='KeyR')resetCar()});
-addEventListener('keyup',e=>keys[e.code]=false);
-let speed=0,steer=0,cameraMode=0,started=false;
-function resetCar(){car.position.set(0,0,25);car.rotation.y=0;speed=0;steer=0}
-const kmh=document.querySelector('#kmh'),gear=document.querySelector('#gear');
-document.querySelector('#go').addEventListener('click',()=>{started=true;document.querySelector('#start').style.display='none';document.querySelector('#loading').style.display='none'});
-const clock=new THREE.Clock();
-function animate(){
- requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
- if(started){
-  const accel=keys.KeyW||keys.ArrowUp,brake=keys.KeyS||keys.ArrowDown,left=keys.KeyA||keys.ArrowLeft,right=keys.KeyD||keys.ArrowRight,hand=keys.Space;
-  if(accel)speed+=23*dt;else speed*=Math.pow(.986,dt*60);
-  if(brake)speed-=38*dt;if(hand)speed*=Math.pow(.91,dt*60);
-  speed=THREE.MathUtils.clamp(speed,-12,58);
-  const target=(left?1:0)-(right?1:0);steer=THREE.MathUtils.damp(steer,target,7,dt);
-  const grip=THREE.MathUtils.clamp(Math.abs(speed)/7,0,1);
-  car.rotation.y+=steer*1.65*grip*dt*Math.sign(speed||1);
-  car.position.x-=Math.sin(car.rotation.y)*speed*dt;car.position.z-=Math.cos(car.rotation.y)*speed*dt;
-  car.position.x=THREE.MathUtils.clamp(car.position.x,-480,480);car.position.z=THREE.MathUtils.clamp(car.position.z,-480,480);
-  wheels.forEach(w=>w.rotation.x-=speed*dt*1.9);
-  kmh.textContent=String(Math.round(Math.abs(speed)*3.6)).padStart(3,'0');
-  gear.innerHTML=(speed<-.5?'R':'D')+'&nbsp;&nbsp;'+(hand?'HANDBRAKE':'DRIVE');
- }
- const behind=new THREE.Vector3(0,5.3,cameraMode===0?10:17).applyAxisAngle(new THREE.Vector3(0,1,0),car.rotation.y);
- camera.position.lerp(car.position.clone().add(behind),.085);
- const look=car.position.clone().add(new THREE.Vector3(0,1.1,-5).applyAxisAngle(new THREE.Vector3(0,1,0),car.rotation.y));
- camera.lookAt(look);renderer.render(scene,camera);
-}
-animate();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+  import * as THREE from 'three';
+  import { Sky } from 'https://esm.sh/three@0.162.0/examples/jsm/objects/Sky.js?external=three';
+  import { Water } from 'https://esm.sh/three@0.162.0/examples/jsm/objects/Water.js?external=three';
+  import { EffectComposer } from 'https://esm.sh/three@0.162.0/examples/jsm/postprocessing/EffectComposer.js?external=three';
+  import { RenderPass } from 'https://esm.sh/three@0.162.0/examples/jsm/postprocessing/RenderPass.js?external=three';
+  import { UnrealBloomPass } from 'https://esm.sh/three@0.162.0/examples/jsm/postprocessing/UnrealBloomPass.js?external=three';
+  import { ShaderPass } from 'https://esm.sh/three@0.162.0/examples/jsm/postprocessing/ShaderPass.js?external=three';
+  import { OutputPass } from 'https://esm.sh/three@0.162.0/examples/jsm/postprocessing/OutputPass.js?external=three';
+  import { SMAAPass } from 'https://esm.sh/three@0.162.0/examples/jsm/postprocessing/SMAAPass.js?external=three';
+  window.THREE = THREE;
+  window.ADDONS = { Sky, Water, EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, OutputPass, SMAAPass };
+  try { for (const part of window.__parts || []) part(); }
+  catch (e) { console.error(e); document.getElementById('status').textContent = 'Fehler: ' + e.message; }
 </script>
 </body>
 </html>
