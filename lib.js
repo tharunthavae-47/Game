@@ -99,5 +99,7 @@
     ['Bahnhof Luzern', 47.0502, 8.3102], ['Hofkirche St. Leodegar', 47.0548, 8.3107], ['Löwendenkmal', 47.0584, 8.3105],
     ['Spreuerbrücke', 47.0525, 8.3017], ['Jesuitenkirche', 47.0504, 8.3054], ['Rathaus am Kornmarkt', 47.0519, 8.3058],
     ['Museggmauer', 47.0562, 8.3042], ['Schwanenplatz', 47.0526, 8.3091], ['Luzerner Theater', 47.0510, 8.3070],
+    ['Kirche St. Theodul Littau', 47.0511, 8.2581], ['Seetalplatz Emmenbrücke', 47.0691, 8.2803], ['Emmen Center', 47.0744, 8.2873],
+    ['Kirche St. Mauritius Emmen', 47.0789, 8.3024], ['Militärflugplatz Emmen', 47.09366, 8.30152], ['Rotsee', 47.06797, 8.31308],
   ].map(([name, lat, lon]) => { const [x, z] = G.ll(lat, lon); return { name, x, z, found: false }; });
 });

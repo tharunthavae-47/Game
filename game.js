@@ -85,7 +85,7 @@
   }
 
   let pc = null, carIdx = 0, colorIdx = 0;
-  const P = { x: 0, z: 0, h: 0, vx: 0, vz: 0, y: 0, steer: 0, pitch: 0, roll: 0, bp: 0, br: 0, vf: 0, prevVf: 0, yaw: 0, slip: 0, throttle: 0, brake: false };
+  const P = (G.player = { x: 0, z: 0, h: 0, vx: 0, vz: 0, y: 0, steer: 0, pitch: 0, roll: 0, bp: 0, br: 0, vf: 0, prevVf: 0, yaw: 0, slip: 0, throttle: 0, brake: false });
   for (const s of [-1, 1]) { const sp = new T.SpotLight(0xf2f5ff, 0, 140, 0.5, 0.45, 1.6); sp.userData.side = s; spots.push(sp); }
   function makePlayer() {
     if (pc) scene.remove(pc.root);
@@ -101,12 +101,22 @@
 
   const traffic = [];
   const TCOL = [0xe6e6e4, 0x1a1c20, 0x7c8087, 0x2b3f6b, 0x8a1c1c, 0xb9b3a6, 0x395a3f, 0x4a4f56];
+  let aiPool = null;
+  const aiDrivable = (t) => t <= 4 || t >= 8;
   function spawnAI(c) {
-    const pool = W.roads.filter((r) => r.type <= 3);
-    const r = pool[Math.floor(Math.random() * pool.length)];
-    c.road = r; c.dir = Math.random() < 0.5 ? 1 : -1; c.seg = Math.floor(Math.random() * (r.pts.length - 1)); c.t = 0;
-    c.speed = 0; c.target = 8 + Math.random() * 6;
+    if (!aiPool) aiPool = W.roads.filter((r) => r.type <= 3 || r.type >= 8);
+    const px = Number.isFinite(P.x) ? P.x : W.spawn.x, pz = Number.isFinite(P.z) ? P.z : W.spawn.z;
+    let r = null;
+    for (let tries = 0; tries < 60 && !r; tries++) {
+      const cand = aiPool[Math.floor(Math.random() * aiPool.length)], p = cand.pts[0], d = Math.hypot(p[0] - px, p[1] - pz);
+      if (d > 120 && d < 900) r = cand;
+    }
+    if (!r) r = aiPool[Math.floor(Math.random() * aiPool.length)];
+    c.road = r; c.dir = r.oneway || Math.random() < 0.5 ? 1 : -1; c.seg = Math.floor(Math.random() * (r.pts.length - 1)); c.t = 0;
+    c.speed = 0; c.target = r.type === 8 ? 24 + Math.random() * 8 : r.type === 9 ? 15 + Math.random() * 4 : r.type <= 1 ? 11 + Math.random() * 4 : 8 + Math.random() * 6;
+    c.y = undefined; c.h = undefined;
   }
+  const laneOffset = (r) => (r.oneway ? (r.lanes > 1 ? Math.max(0, r.w / 2 - (r.type >= 8 ? 4.6 : 2)) : 0) : r.w * 0.25);
   function buildTraffic() {
     for (let i = 0; i < 26; i++) {
       const spec = G.TRAFFIC_SPECS[i % 3];
@@ -132,19 +142,21 @@
       rem -= L - c.t; c.t = 0; c.seg += c.dir;
       if (c.seg < 0 || c.seg > c.road.pts.length - 2) {
         const end = c.dir > 0 ? c.road.pts[c.road.pts.length - 1] : c.road.pts[0];
-        const opts = (W.graph.get(W.gk(end)) || []).filter((o) => o.road !== c.road.idx && W.roads[o.road].type <= 4);
+        const opts = (W.graph.get(W.gk(end)) || []).filter((o) => o.road !== c.road.idx && aiDrivable(W.roads[o.road].type) && (o.start || !W.roads[o.road].oneway));
         if (opts.length) { const o = opts[Math.floor(Math.random() * opts.length)]; c.road = W.roads[o.road]; c.dir = o.start ? 1 : -1; c.seg = o.start ? 0 : c.road.pts.length - 2; }
         else { c.dir = -c.dir; c.seg += c.dir; c.seg = G.clamp(c.seg, 0, c.road.pts.length - 2); }
       }
     }
     [a, b] = segAB(c); L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 0.01;
-    const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, off = c.road.w * 0.25;
+    const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, off = laneOffset(c.road);
     const x = a[0] + ux * c.t - uz * off, z = a[1] + uz * c.t + ux * off;
     const hd = Math.atan2(uz, ux);
     c.h = c.h === undefined ? hd : c.h + Math.atan2(Math.sin(hd - c.h), Math.cos(hd - c.h)) * Math.min(1, dt * 6);
-    const y = G.groundY(x, z) + 0.13;
-    const pitch = Math.atan2(G.groundY(x + ux * 1.4, z + uz * 1.4) - G.groundY(x - ux * 1.4, z - uz * 1.4), 2.8);
-    c.x = x; c.z = z;
+    const sy = (qx, qz) => G.surfaceY(qx, qz, c.road.bridge ? Infinity : c.y);
+    const y = sy(x, z) + 0.13;
+    const pitch = Math.atan2(sy(x + ux * 1.4, z + uz * 1.4) - sy(x - ux * 1.4, z - uz * 1.4), 2.8);
+    c.x = x; c.z = z; c.y = y;
+    if (Math.hypot(x - P.x, z - P.z) > 1400) { spawnAI(c); return; }
     c.car.root.position.set(x, y, z); c.car.root.rotation.y = -c.h; c.car.tilt.rotation.z = pitch;
     for (const w of c.car.wheels) w.spin.rotation.z -= (c.speed * dt) / c.spec.R;
     const d2 = Math.hypot(P.x - x, P.z - z);
@@ -328,9 +340,10 @@
     else if (free(nx, P.z, P.h)) { P.x = nx; P.vz *= -0.2; P.vx *= 0.75; if (sp > 7) impact(sp * 0.5); }
     else if (free(P.x, nz, P.h)) { P.z = nz; P.vx *= -0.2; P.vz *= 0.75; if (sp > 7) impact(sp * 0.5); }
     else { if (sp > 4) impact(sp); P.vx *= -0.3; P.vz *= -0.3; if (!free(P.x, P.z, P.h)) P.h -= yaw * dt; }
-    const gy = G.groundY(P.x, P.z) + 0.13;
-    const hf = G.groundY(P.x + fx * 1.4, P.z + fz * 1.4), hr = G.groundY(P.x - fx * 1.4, P.z - fz * 1.4);
-    const hR = G.groundY(P.x + rx * 0.8, P.z + rz * 0.8), hL = G.groundY(P.x - rx * 0.8, P.z - rz * 0.8);
+    const sy = (qx, qz) => G.surfaceY(qx, qz, P.y);
+    const gy = sy(P.x, P.z) + 0.13;
+    const hf = sy(P.x + fx * 1.4, P.z + fz * 1.4), hr = sy(P.x - fx * 1.4, P.z - fz * 1.4);
+    const hR = sy(P.x + rx * 0.8, P.z + rz * 0.8), hL = sy(P.x - rx * 0.8, P.z - rz * 0.8);
     const lerp = Math.min(1, dt * 12);
     P.y += (Math.max(gy, (hf + hr) / 2 + 0.13) - P.y) * lerp;
     P.pitch += (Math.atan2(hf - hr, 2.8) - P.pitch) * lerp;
@@ -349,9 +362,9 @@
   }
   function resetToRoad() {
     let best = null, bd = 1e18;
-    for (const r of W.roads) { if (r.type > 4) continue; for (let i = 0; i < r.pts.length - 1; i++) { const p = r.pts[i], d = (p[0] - P.x) ** 2 + (p[1] - P.z) ** 2; if (d < bd) { bd = d; best = [p, r.pts[i + 1]]; } } }
+    for (const r of W.roads) { if (!aiDrivable(r.type)) continue; for (let i = 0; i < r.pts.length - 1; i++) { const p = r.pts[i], d = (p[0] - P.x) ** 2 + (p[1] - P.z) ** 2; if (d < bd) { bd = d; best = [p, r.pts[i + 1]]; } } }
     if (!best) return;
-    P.x = best[0][0]; P.z = best[0][1]; P.h = Math.atan2(best[1][1] - best[0][1], best[1][0] - best[0][0]); P.vx = P.vz = 0; P.y = G.groundY(P.x, P.z) + 0.13;
+    P.x = best[0][0]; P.z = best[0][1]; P.h = Math.atan2(best[1][1] - best[0][1], best[1][0] - best[0][0]); P.vx = P.vz = 0; P.y = G.surfaceY(P.x, P.z) + 0.13;
     camYaw = P.h; toast('Zurück auf der Strasse');
   }
 
@@ -469,7 +482,7 @@
     const S = mini.width, MS = W.MS, cx = S / 2;
     mctx.save(); mctx.clearRect(0, 0, S, S); mctx.beginPath(); mctx.arc(cx, cx, cx - 2, 0, 7); mctx.clip();
     mctx.fillStyle = '#7fb3d5'; mctx.fillRect(0, 0, S, S);
-    mctx.translate(cx, cx); mctx.rotate(-Math.PI / 2 - P.h); mctx.scale(0.52, 0.52);
+    mctx.translate(cx, cx); mctx.rotate(-Math.PI / 2 - P.h); mctx.scale(0.26 / MS, 0.26 / MS);
     mctx.drawImage(W.minimap, -(P.x - W.CB.x0) * MS, -(P.z - W.CB.z0) * MS);
     const dot = (x, z, col, r) => { mctx.fillStyle = col; mctx.beginPath(); mctx.arc((x - P.x) * MS, (z - P.z) * MS, r, 0, 7); mctx.fill(); };
     for (const c of traffic) dot(c.x, c.z, '#3d4148', 2.2);
@@ -510,19 +523,35 @@
     const s = Math.min((innerWidth * 0.9) / img.width, (innerHeight * 0.85) / img.height);
     c.width = img.width * s; c.height = img.height * s; x.drawImage(img, 0, 0, c.width, c.height);
     const m = (wx, wz) => [(wx - W.CB.x0) * W.MS * s, (wz - W.CB.z0) * W.MS * s];
-    x.font = '600 12px Geist, sans-serif';
+    x.font = '700 13px Geist, sans-serif'; x.textAlign = 'center';
+    for (const [name, wx, wz] of D.places || []) { if (!/^(Littau|Emmenbrücke|Emmen|Emmen-Dorf|Reussbühl|Littauerboden|Altstadt|Tribschen|Neustadt|Kriens|Rothenburg)$/.test(name)) continue; const [px, py] = m(wx, wz); x.lineWidth = 3; x.strokeStyle = 'rgba(255,255,255,0.85)'; x.strokeText(name.toUpperCase(), px, py); x.fillStyle = '#3a3f47'; x.fillText(name.toUpperCase(), px, py); }
+    x.textAlign = 'left'; x.font = '600 12px Geist, sans-serif';
     for (const p of G.poiList) { const [px, py] = m(p.x, p.z); x.fillStyle = p.found ? '#fff' : '#1c69d4'; x.strokeStyle = '#0b1220'; x.lineWidth = 2; x.beginPath(); x.arc(px, py, 5, 0, 7); x.fill(); x.stroke(); x.fillStyle = '#0b1220'; x.fillText(p.name, px + 8, py + 4); }
     const [px, py] = m(P.x, P.z); x.save(); x.translate(px, py); x.rotate(P.h + Math.PI / 2); x.fillStyle = '#e4002b'; x.beginPath(); x.moveTo(0, -10); x.lineTo(7, 8); x.lineTo(0, 4); x.lineTo(-7, 8); x.closePath(); x.fill(); x.restore();
   }
   $('miniWrap').addEventListener('click', toggleMap);
-  $('bigmap').addEventListener('click', () => {
+  $('bigmap').addEventListener('click', (e) => {
     if (Date.now() < suppressMapClickUntil || bigMapPinching) return;
+    if (e.target === bigMapCanvas) {
+      const rc = bigMapCanvas.getBoundingClientRect();
+      const wx = W.CB.x0 + ((e.clientX - rc.left) / rc.width) * (W.minimap.width / W.MS);
+      const wz = W.CB.z0 + ((e.clientY - rc.top) / rc.height) * (W.minimap.height / W.MS);
+      P.x = wx; P.z = wz; resetToRoad();
+      camera.position.set(P.x - Math.cos(P.h) * 8, P.y + 3, P.z - Math.sin(P.h) * 8);
+      for (const c of traffic) if (Math.hypot(c.x - P.x, c.z - P.z) > 1400) spawnAI(c);
+      toast(nearestPlace(P.x, P.z), 'Teleport');
+    }
     $('bigmap').hidden = true;
   });
 
   let toastT = 0;
   function toast(t, label = '') { $('toastLabel').textContent = label; $('toastText').textContent = t; $('toast').classList.add('show'); toastT = 2.6; }
   let lastStreet = -2, hudT = 0;
+  function nearestPlace(x, z) {
+    let best = 'Luzern', bd = 1500 * 1500;
+    for (const [name, px, pz] of D.places || []) { const d = (px - x) ** 2 + (pz - z) ** 2; if (d < bd) { bd = d; best = name.replace(/;\s*/g, ' / '); } }
+    return best;
+  }
   function updateHUD(dt) {
     hudT -= dt; if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
     const kmh = Math.round(Math.abs(P.vf) * 3.6);
@@ -538,7 +567,8 @@
         const vx = s[2] - s[0], vz = s[3] - s[1], l2 = vx * vx + vz * vz || 1, t = G.clamp(((P.x - s[0]) * vx + (P.z - s[1]) * vz) / l2, 0, 1);
         const d = (s[0] + vx * t - P.x) ** 2 + (s[1] + vz * t - P.z) ** 2; if (d < bd) { bd = d; best = s[4]; }
       }
-      if (best !== lastStreet) { lastStreet = best; $('streetName').textContent = best >= 0 ? D.names[best] : 'Luzern'; }
+      const label = best >= 0 ? D.names[best] : nearestPlace(P.x, P.z);
+      if (label !== lastStreet) { lastStreet = label; $('streetName').textContent = label; }
       for (const p of G.poiList) if (!p.found && Math.hypot(p.x - P.x, p.z - P.z) < 55) { p.found = true; toast(p.name, 'Entdeckt'); }
       $('found').textContent = `Entdeckt: ${G.poiList.filter((p) => p.found).length} / ${G.poiList.length}`;
       drawMini();
