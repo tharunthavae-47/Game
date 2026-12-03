@@ -18,7 +18,7 @@
       brand: 'bmw', gears: [0, 62, 102, 142, 182, 222, 260], pops: 0.08,
     },
     {
-      id: 'f98', name: 'BMW X4 M Competition', short: 'X4 M', info: '360 PS · 0–100 in 3,8 s · 285 km/h', plate: 'LU 214055',
+      id: 'f98', name: 'BMW X4 M ', short: 'X4 M', info: '360 PS · 0–100 in 3,8 s · 285 km/h', plate: 'LU 214055',
       L: 4.76, W: 1.93, wb: 2.864, R: 0.375, tireW: 0.275, track: 1.62, xF: 1.51,
       planP: 4.0, secN: 3.0, tumble: 0.07,
       top: [[-2.38, 0.8], [-2.36, 1.0], [-2.28, 1.1], [-2.1, 1.14], [-1.6, 1.155], [-0.9, 1.15], [0.2, 1.12], [0.9, 1.08], [1.5, 1.02], [1.95, 0.96], [2.22, 0.9], [2.33, 0.8], [2.38, 0.62]],
@@ -33,7 +33,7 @@
       brand: 'bmw', gears: [0, 58, 92, 128, 162, 196, 230, 262, 300], pops: 0.22,
     },
     {
-      id: 'f10', name: 'BMW 530d M Sport (F10)', short: '530d', info: '258 PS · 560 Nm · 0–100 in 5,8 s · 250 km/h', plate: 'LU 191547',
+      id: 'f10', name: 'BMW 530d', short: '530d', info: '258 PS · 560 Nm · 0–100 in 5,8 s · 250 km/h', plate: 'LU 191547',
       L: 4.899, W: 1.86, wb: 2.968, R: 0.339, tireW: 0.245, track: 1.6, xF: 1.62,
       planP: 4.4, secN: 3.2, tumble: 0.06,
       top: [[-2.4495, 0.63], [-2.43, 0.85], [-2.34, 0.97], [-2.1, 1.01], [-1.6, 1.02], [-1.0, 1.0], [0.2, 0.97], [0.9, 0.93], [1.5, 0.87], [1.95, 0.8], [2.25, 0.72], [2.42, 0.63], [2.4495, 0.5]],
@@ -49,7 +49,7 @@
       brand: 'bmw', gears: [0, 50, 82, 115, 148, 180, 210, 240, 268], redline: 5000, pops: 0.03,
     },
     {
-      id: 's80', name: 'Volvo S80 T6 AWD', short: 'S80', info: '304 PS · Allrad · 0–100 in 6,9 s · 250 km/h', plate: 'LU 199152',
+      id: 's80', name: 'Volvo S80', short: 'S80', info: '304 PS · Allrad · 0–100 in 6,9 s · 250 km/h', plate: 'LU 199152',
       L: 4.851, W: 1.861, wb: 2.835, R: 0.33, tireW: 0.225, track: 1.59, xF: 1.495,
       planP: 4.2, secN: 3.0, tumble: 0.07,
       top: [[-2.4255, 0.62], [-2.41, 0.85], [-2.33, 0.98], [-2.1, 1.03], [-1.6, 1.04], [-1.0, 1.02], [0.2, 0.99], [0.9, 0.95], [1.5, 0.89], [1.95, 0.82], [2.25, 0.75], [2.4, 0.65], [2.4255, 0.52]],
@@ -65,7 +65,7 @@
       brand: 'volvo', gears: [0, 55, 95, 140, 185, 225, 260], redline: 6500, pops: 0.04,
     },
     {
-      id: 'c4p', name: 'Citroën Grand C4 Picasso', short: 'C4 Picasso', info: '2.0 HDi · 150 PS · 7 Sitze · 0–100 in 10,6 s · 200 km/h', plate: 'LU 160931',
+      id: 'c4p', name: 'Citroën C4 Picasso', short: 'C4 Picasso', info: '2.0 HDi · 150 PS · 7 Sitze · 0–100 in 10,6 s · 200 km/h', plate: 'LU 160931',
       L: 4.59, W: 1.83, wb: 2.728, R: 0.33, tireW: 0.215, track: 1.53, xF: 1.375,
       planP: 4.2, secN: 3.3, tumble: 0.08,
       top: [[-2.295, 0.75], [-2.29, 1.0], [-2.25, 1.08], [-2.0, 1.1], [-1.0, 1.07], [0.0, 1.03], [0.8, 0.98], [1.3, 0.93], [1.75, 0.86], [2.05, 0.77], [2.23, 0.67], [2.295, 0.55]],
@@ -80,7 +80,7 @@
       brand: 'citroen', gears: [0, 42, 75, 110, 145, 178, 205], redline: 4800, pops: 0,
     },
     {
-      id: 'f30', name: 'BMW 328i Sport Line (F30)', short: '328i', info: '245 PS · 350 Nm · 0–100 in 5,9 s · 250 km/h', plate: 'LU 328 30',
+      id: 'f30', name: 'BMW 328i', short: '328i', info: '245 PS · 350 Nm · 0–100 in 5,9 s · 250 km/h', plate: 'LU 328 30',
       L: 4.624, W: 1.811, wb: 2.81, R: 0.33, tireW: 0.225, track: 1.54, xF: 1.572,
       planP: 4.5, secN: 3.2, tumble: 0.06,
       top: [[-2.312, 0.62], [-2.295, 0.83], [-2.21, 0.95], [-2.0, 0.99], [-1.5, 1.0], [-0.9, 0.98], [0.2, 0.95], [0.9, 0.91], [1.45, 0.85], [1.85, 0.78], [2.12, 0.71], [2.29, 0.62], [2.312, 0.5]],
@@ -96,7 +96,7 @@
       brand: 'bmw', gears: [0, 55, 90, 125, 160, 195, 225, 250, 270], redline: 7000, pops: 0.05,
     },
     {
-      id: 'rpz93', custom: 'piranha', name: 'Mowag Piranha 8×8 (Radschützenpanzer 93)', short: 'Piranha', info: '275 PS Detroit-Diesel · 12,3 t · 8×8 · 100 km/h', plate: 'M 84711', plateMil: true,
+      id: 'rpz93', custom: 'piranha', name: 'Mowag Piranha 8×8 ', short: 'Piranha', info: '275 PS Detroit-Diesel · 12,3 t · 8×8 · 100 km/h', plate: 'M 84711', plateMil: true,
       L: 6.93, W: 2.66, wb: 2.9, R: 0.535, tireW: 0.33, track: 2.22,
       axles: [[1.865, 1], [0.715, 0.62], [-0.885, 0], [-2.035, 0]],
       hull: [
