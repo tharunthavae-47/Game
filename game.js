@@ -626,7 +626,7 @@
     const stage = $('garageStage'), w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
     garageRenderer.setSize(w, h, false); garageCamera.aspect = w / h; garageCamera.updateProjectionMatrix();
     $('garageSelected').textContent = spec.name + ' · ' + spec.info;
-    $('garageCars').querySelectorAll('.garageCar').forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
+    $('garageCounter').textContent = (index + 1) + ' / ' + G.CARS.length;
   }
   function renderGarage() {
     if ($('garageModal').hidden) { garageFrame = 0; return; }
@@ -635,19 +635,27 @@
     garageFrame = requestAnimationFrame(renderGarage);
   }
   function openGarage() {
-    if (!running || !$('garageModal').hidden) return;
+    if (!$('garageModal').hidden) return;
     garageWasRunning = running; running = false;
-    const list = $('garageCars'); list.innerHTML = '';
-    G.CARS.forEach((spec, i) => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'garageCar';
-      b.setAttribute('aria-pressed', String(i === carIdx));
-      const name = document.createElement('strong'); name.textContent = spec.name;
-      const info = document.createElement('span'); info.textContent = spec.info;
-      b.append(name, info); b.addEventListener('click', () => showGarageCar(i)); list.appendChild(b);
-    });
     $('garageModal').hidden = false; showGarageCar(carIdx);
     if (!garageFrame) garageFrame = requestAnimationFrame(renderGarage);
   }
+  function stepGarage(direction) { showGarageCar((garageChoiceIdx + direction + G.CARS.length) % G.CARS.length); }
+  $('garagePrev').addEventListener('click', () => stepGarage(-1));
+  $('garageNext').addEventListener('click', () => stepGarage(1));
+  let garageTouchX = null;
+  $('garageStage').addEventListener('touchstart', (e) => { if (e.touches.length === 1) garageTouchX = e.touches[0].clientX; }, { passive: true });
+  $('garageStage').addEventListener('touchend', (e) => {
+    if (garageTouchX === null || !e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - garageTouchX; garageTouchX = null;
+    if (Math.abs(dx) > 35) stepGarage(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  $('garageStage').addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') garageTouchX = e.clientX; });
+  $('garageStage').addEventListener('pointerup', (e) => {
+    if (garageTouchX === null || e.pointerType !== 'mouse') return;
+    const dx = e.clientX - garageTouchX; garageTouchX = null;
+    if (Math.abs(dx) > 45) stepGarage(dx < 0 ? 1 : -1);
+  });
   function closeGarage(applyChoice) {
     if ($('garageModal').hidden) return;
     if (applyChoice) {
@@ -655,15 +663,17 @@
       // Reinitialize the gameplay camera exactly like when the game starts.
       // This prevents the previous camera orbit/smoothing state from framing
       // the newly selected vehicle off-center.
-      camMode = 0;
-      camYaw = P.h;
-      camera.clearViewOffset();
-      camera.position.set(P.x - Math.cos(P.h) * 8, P.y + 3, P.z - Math.sin(P.h) * 8);
-      camera.lookAt(P.x, P.y + 1.1, P.z);
-      camera.fov = 62;
-      camera.updateProjectionMatrix();
-      camPos.set(P.x - Math.cos(P.h) * (6.4 + G.CARS[carIdx].L * 0.1), P.y + 2, P.z - Math.sin(P.h) * (6.4 + G.CARS[carIdx].L * 0.1));
-      toast(G.CARS[carIdx].name, 'Fahrzeug gewechselt');
+      if (running) {
+        camMode = 0;
+        camYaw = P.h;
+        camera.clearViewOffset();
+        camera.position.set(P.x - Math.cos(P.h) * 8, P.y + 3, P.z - Math.sin(P.h) * 8);
+        camera.lookAt(P.x, P.y + 1.1, P.z);
+        camera.fov = 62;
+        camera.updateProjectionMatrix();
+        camPos.set(P.x - Math.cos(P.h) * (6.4 + G.CARS[carIdx].L * 0.1), P.y + 2, P.z - Math.sin(P.h) * (6.4 + G.CARS[carIdx].L * 0.1));
+        toast(G.CARS[carIdx].name, 'Fahrzeug gewechselt');
+      }
     }
     $('garageModal').hidden = true;
     if (garageFrame) cancelAnimationFrame(garageFrame);
@@ -673,7 +683,11 @@
   $('garageClose').addEventListener('click', () => closeGarage(false));
   $('garageChoose').addEventListener('click', () => closeGarage(true));
   $('garageModal').addEventListener('click', (e) => { if (e.target === $('garageModal')) closeGarage(false); });
-  addEventListener('keydown', (e) => { if (e.code === 'Escape' && !$('garageModal').hidden) closeGarage(false); });
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Escape' && !$('garageModal').hidden) closeGarage(false);
+    else if (!$('garageModal').hidden && e.code === 'ArrowLeft') stepGarage(-1);
+    else if (!$('garageModal').hidden && e.code === 'ArrowRight') stepGarage(1);
+  });
 
   const clock = new T.Clock(); let time = 0;
   function frame() {
@@ -701,11 +715,16 @@
     P.x = W.spawn.x; P.z = W.spawn.z; P.h = W.spawn.h; P.y = G.groundY(P.x, P.z) + 0.13; camYaw = P.h;
     makePlayer(); buildTraffic(); applyQuality(); applyTime(); buildStartUI();
     let ready = false;
-    const finish = () => { if (ready) return; ready = true; status(`${W.stats.roads} Strassen · ${W.stats.buildings} Gebäude · echtes Gelände`); $('go').disabled = false; $('go').textContent = 'Losfahren'; };
+    const finish = () => { if (ready) return; ready = true; status(`${W.stats.roads} Strassen · ${W.stats.buildings} Gebäude · echtes Gelände`); $('go').disabled = false; $('go').textContent = 'IN LUZERN STARTEN'; };
     G.manager.onLoad = finish; setTimeout(finish, 6000);
     frame();
   }, 40);
 
+  $('menuPlay').addEventListener('click', () => { $('menuHome').hidden = true; $('menuLocations').hidden = false; $('menuSettingsPanel').hidden = true; });
+  $('menuGarage').addEventListener('click', openGarage);
+  $('menuSettings').addEventListener('click', () => { $('menuHome').hidden = true; $('menuSettingsPanel').hidden = false; });
+  $('locationBack').addEventListener('click', () => { $('menuLocations').hidden = true; $('menuHome').hidden = false; });
+  $('settingsBack').addEventListener('click', () => { $('menuSettingsPanel').hidden = true; $('menuHome').hidden = false; });
   $('go').addEventListener('click', async () => {
     initAudio(); if (AU && AU.ctx.state === 'suspended') AU.ctx.resume();
     const isMobile = matchMedia('(hover: none) and (pointer: coarse)').matches;
