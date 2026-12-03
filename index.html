@@ -86,6 +86,9 @@
   @media (hover:none) and (pointer:coarse) { #garageBtn { top: 112px; left: max(10px,env(safe-area-inset-left)); padding: 8px 11px; } .garagePanel { padding: 12px; gap: 9px; } #garageStage { height: clamp(150px,30vh,220px); } #garageCars { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 
   @media (hover: none) and (pointer: coarse) { #bigmap { padding: 4px; } #bigmapCanvas { border-radius: 4px; } }
+  .cameraTouch { display: none; position: fixed; z-index: 7; right: max(14px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); min-width: 76px; min-height: 58px; padding: 8px 10px; border: 1px solid rgba(255,255,255,.34); border-radius: 15px; background: linear-gradient(145deg, rgba(35,57,82,.96), rgba(10,18,30,.97)); color: #fff; box-shadow: 0 5px 18px rgba(0,0,0,.42), inset 0 1px rgba(255,255,255,.16); font: 700 11px Geist,sans-serif; letter-spacing: .06em; flex-direction: column; align-items: center; justify-content: center; gap: 3px; pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .cameraTouch span:first-child { font-size: 22px; line-height: 1; }
+  .cameraTouch:active { filter: brightness(1.35); transform: translateY(-50%) scale(.96); }
   .touch { display: none; position: fixed; z-index: 5; inset: auto 0 max(12px, env(safe-area-inset-bottom)) 0; padding: 0 max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left)); align-items: flex-end; justify-content: space-between; pointer-events: none; }
   .touchGroup { display: flex; align-items: flex-end; gap: 12px; pointer-events: auto; }
   .touch button { border: 1px solid rgba(255,255,255,.3); color: #fff; font: 700 15px Geist, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; box-shadow: 0 5px 18px rgba(0,0,0,.38), inset 0 1px rgba(255,255,255,.16); }
@@ -120,7 +123,7 @@
   #rotateHint .rotateIcon { font-size: 58px; animation: rotatePhone 1.8s ease-in-out infinite; }
   @keyframes rotatePhone { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(90deg); } }
   @media (hover: none) and (pointer: coarse) {
-    .touch { display: flex; } .help { display: none; }
+    .touch { display: flex; } .cameraTouch { display: flex; } .help { display: none; }
     #miniWrap { width: 108px; height: 108px; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
     .tl { top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); min-width: 150px; padding: 8px 10px; }
     .tl #streetName { font-size: 15px; } .speedo { right: 12px; bottom: 112px; width: 145px; padding: 8px 10px; gap: 5px; }
@@ -168,6 +171,7 @@
   <div id="toast" class="panel" role="status" aria-live="polite"><span id="toastLabel"></span><span id="toastText"></span></div>
   <div id="miniWrap"><canvas id="mini" width="184" height="184" aria-label="Minikarte"></canvas></div>
   <button id="garageBtn" type="button" aria-label="Fahrzeuge wechseln"><span class="garageIcon">🚘</span><span>Fahrzeug wechseln</span></button>
+  <button id="cameraBtn" class="cameraTouch" type="button" aria-label="Kameraansicht wechseln"><span aria-hidden="true">📷</span><span>KAMERA</span></button>
   <div class="panel speedo">
     <div class="stripe" aria-hidden="true"></div>
     <div class="speedRow"><span id="kmh">0</span><span class="unit">km/h</span><span id="gear">N</span></div>
