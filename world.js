@@ -106,7 +106,7 @@
     // Nur diese schwarzen Gebäude-Sperren entfernen; Wasser und Kartenrand
     // bleiben weiterhin gesperrt.
     {
-      const station = G.ll(47.0502, 8.3099), radius = 108;
+      const station = G.ll(47.0502, 8.3099), radius = 135;
       const minX = Math.max(0, Math.floor(station[0] - radius - CB.x0));
       const maxX = Math.min(CB.w - 1, Math.ceil(station[0] + radius - CB.x0));
       const minZ = Math.max(0, Math.floor(station[1] - radius - CB.z0));
