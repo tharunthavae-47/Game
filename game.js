@@ -922,7 +922,7 @@
   }
   function backToMainMenu() {
     $('pauseModal').hidden = true; pauseWasRunning = false; running = false;
-    onFoot = false; walker.root.visible = false; document.body.classList.remove('on-foot');
+    onFoot = false; walker.root.visible = false; document.body.classList.remove('on-foot'); updateInteractUI();
     for (const code in keys) keys[code] = false;
     releaseAllTouchKeys();
     if (!$('bigmap').hidden) toggleMap();
