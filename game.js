@@ -1,6 +1,10 @@
 (window.__parts = window.__parts || []).push(function () {
   const T = window.THREE, G = window.G, A = window.ADDONS, D = window.LUZ;
   const $ = (id) => document.getElementById(id);
+  // Startmenü-Aktionen sofort registrieren, bevor aufwendige 3D-Systeme initialisiert werden.
+  // openGarage ist eine Function Declaration und daher innerhalb dieses Parts bereits verfügbar.
+  $('menuPlay').addEventListener('click', () => openGarage('select'));
+  $('menuGarage').addEventListener('click', () => openGarage('browse'));
   const status = (t) => { $('status').textContent = t; };
 
   let renderer;
@@ -822,10 +826,6 @@
       $('garageModal').hidden = false;
     }
   }
-  // Menüaktionen direkt nach Definition der Garage registrieren, damit ein späterer
-  // Fehler beim Laden anderer Spielsysteme die Startmenü-Buttons nicht deaktiviert.
-  $('menuPlay').addEventListener('click', () => openGarage('select'));
-  $('menuGarage').addEventListener('click', () => openGarage('browse'));
   function stepGarage(direction) { showGarageCar((garageChoiceIdx + direction + G.CARS.length) % G.CARS.length); }
   $('garagePrev').addEventListener('click', () => stepGarage(-1));
   $('garageNext').addEventListener('click', () => stepGarage(1));
