@@ -100,6 +100,27 @@
       for (const r of D.roads) { if (r[2] === 2) continue; x.lineWidth = r[0] === 7 ? 3.6 : ROAD_W[r[0]]; x.beginPath(); x.moveTo(r[3], r[4]); for (let k = 5; k + 1 < r.length; k += 2) x.lineTo(r[k], r[k + 1]); x.stroke(); }
       cellData.set(x.getImageData(0, 0, CB.w, CB.h).data);
     }
+
+    // Die Gebäude-Footprints im Bereich des eigens modellierten Bahnhofs
+    // stammen aus den Kartendaten, obwohl dort das alte Gebäudemodell fehlt.
+    // Nur diese schwarzen Gebäude-Sperren entfernen; Wasser und Kartenrand
+    // bleiben weiterhin gesperrt.
+    {
+      const station = G.ll(47.0502, 8.3099), radius = 108;
+      const minX = Math.max(0, Math.floor(station[0] - radius - CB.x0));
+      const maxX = Math.min(CB.w - 1, Math.ceil(station[0] + radius - CB.x0));
+      const minZ = Math.max(0, Math.floor(station[1] - radius - CB.z0));
+      const maxZ = Math.min(CB.h - 1, Math.ceil(station[1] + radius - CB.z0));
+      for (let iz = minZ; iz <= maxZ; iz++) for (let ix = minX; ix <= maxX; ix++) {
+        const wx = CB.x0 + ix + 0.5, wz = CB.z0 + iz + 0.5;
+        if (Math.hypot(wx - station[0], wz - station[1]) > radius) continue;
+        const i = (iz * CB.w + ix) * 4;
+        if (cellData[i] < 128 && cellData[i + 2] < 128) {
+          cellData[i] = 255; cellData[i + 1] = 0; cellData[i + 2] = 0; cellData[i + 3] = 255;
+        }
+      }
+    }
+
     G.cell = (x, z) => {
       const ix = Math.floor(x - CB.x0), iz = Math.floor(z - CB.z0);
       if (ix < 0 || iz < 0 || ix >= CB.w || iz >= CB.h) return 0;
