@@ -635,6 +635,10 @@
   function openGarage() {
     if (!$('garageModal').hidden) return;
     garageWasRunning = running; running = false;
+    // Hide the main-menu panels while the garage is open.
+    $('menuHome').hidden = true;
+    $('menuLocations').hidden = true;
+    $('menuSettingsPanel').hidden = true;
     $('garageModal').hidden = false; showGarageCar(carIdx);
     if (!garageFrame) garageFrame = requestAnimationFrame(renderGarage);
   }
@@ -676,6 +680,13 @@
     $('garageModal').hidden = true;
     if (garageFrame) cancelAnimationFrame(garageFrame);
     garageFrame = 0; running = garageWasRunning;
+    // If the garage was opened from the main menu, return to that menu.
+    if (!garageWasRunning) {
+      $('start').hidden = false;
+      $('menuHome').hidden = false;
+      $('menuLocations').hidden = true;
+      $('menuSettingsPanel').hidden = true;
+    }
   }
   $('garageClose').addEventListener('click', () => closeGarage(false));
   $('garageChoose').addEventListener('click', () => closeGarage(true));
