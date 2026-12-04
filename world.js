@@ -252,8 +252,8 @@
     const OT = G.ll(47.0518, 8.3045), CEN = G.ll(47.0505, 8.308);
     const nrm = new T.Vector3();
     const subdiv = (pts, maxL) => { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / maxL)); for (let k = 1; k <= n; k++) o.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); } return o; };
-    const gv = (b, x, z, yOff, uvs, col) => { const y = G.groundY(x, z) + yOff; G.groundN(x, z, nrm); V(b, x, y, z, nrm.x, nrm.y, nrm.z, x * uvs, z * uvs, col); };
-    function ribbon(mat, pts, w, yOff, uvs, col = WHITE) {
+    const gv = (b, x, z, yOff, uvs, col, minY = -Infinity) => { const y = Math.max(G.groundY(x, z) + yOff, minY); G.groundN(x, z, nrm); V(b, x, y, z, nrm.x, nrm.y, nrm.z, x * uvs, z * uvs, col); };
+    function ribbon(mat, pts, w, yOff, uvs, col = WHITE, minY = -Infinity) {
       const n = pts.length, L = [], R = [];
       for (let i = 0; i < n; i++) {
         const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
@@ -262,15 +262,15 @@
       }
       for (let i = 0; i < n - 1; i++) {
         const b = RB.at(mat + '|' + ck(pts[i][0], pts[i][1]));
-        gv(b, L[i][0], L[i][1], yOff, uvs, col); gv(b, R[i][0], R[i][1], yOff, uvs, col); gv(b, R[i + 1][0], R[i + 1][1], yOff, uvs, col);
-        gv(b, L[i][0], L[i][1], yOff, uvs, col); gv(b, R[i + 1][0], R[i + 1][1], yOff, uvs, col); gv(b, L[i + 1][0], L[i + 1][1], yOff, uvs, col);
+        gv(b, L[i][0], L[i][1], yOff, uvs, col, minY); gv(b, R[i][0], R[i][1], yOff, uvs, col, minY); gv(b, R[i + 1][0], R[i + 1][1], yOff, uvs, col, minY);
+        gv(b, L[i][0], L[i][1], yOff, uvs, col, minY); gv(b, R[i + 1][0], R[i + 1][1], yOff, uvs, col, minY); gv(b, L[i + 1][0], L[i + 1][1], yOff, uvs, col, minY);
       }
     }
-    function disc(mat, p, r, yOff, uvs, col = WHITE) {
+    function disc(mat, p, r, yOff, uvs, col = WHITE, minY = -Infinity) {
       const b = RB.at(mat + '|' + ck(p[0], p[1])), N = 14;
       for (let k = 0; k < N; k++) {
         const a0 = (k / N) * Math.PI * 2, a1 = ((k + 1) / N) * Math.PI * 2;
-        gv(b, p[0], p[1], yOff, uvs, col); gv(b, p[0] + Math.cos(a1) * r, p[1] + Math.sin(a1) * r, yOff, uvs, col); gv(b, p[0] + Math.cos(a0) * r, p[1] + Math.sin(a0) * r, yOff, uvs, col);
+        gv(b, p[0], p[1], yOff, uvs, col, minY); gv(b, p[0] + Math.cos(a1) * r, p[1] + Math.sin(a1) * r, yOff, uvs, col, minY); gv(b, p[0] + Math.cos(a0) * r, p[1] + Math.sin(a0) * r, yOff, uvs, col, minY);
       }
     }
     function lineRange(pts, cum, d0, d1, off, w, col, yLift = 0) {
@@ -323,10 +323,13 @@
       const asphaltTone = 0.76 + G.hash(ri) * 0.08; const tint = surf === 'asph' ? [asphaltTone, asphaltTone, asphaltTone * 1.02] : WHITE;
       const sw = type === 7 ? 4.2 : w;
       const deckSurfaceY = (flag === 1 ? 0.30 : 0.19) + deckLift;
-      ribbon(surf, sp, sw, deckSurfaceY, surf === 'cobble' ? 0.35 : 0.14, tint);
-      if (type !== 7) { disc(surf, sp[0], sw / 2, deckSurfaceY, surf === 'cobble' ? 0.35 : 0.14, tint); disc(surf, sp[sp.length - 1], sw / 2, deckSurfaceY, surf === 'cobble' ? 0.35 : 0.14, tint); }
+      // Bridge decks are real raised road surfaces, not markings floating over the lake.
+      // Keep every asphalt vertex above the animated water plane even if the sampled terrain is low.
+      const bridgeFloor = flag === 1 ? 2.1 : -Infinity;
+      ribbon(surf, sp, sw, deckSurfaceY, surf === 'cobble' ? 0.35 : 0.14, tint, bridgeFloor);
+      if (type !== 7) { disc(surf, sp[0], sw / 2, deckSurfaceY, surf === 'cobble' ? 0.35 : 0.14, tint, bridgeFloor); disc(surf, sp[sp.length - 1], sw / 2, deckSurfaceY, surf === 'cobble' ? 0.35 : 0.14, tint, bridgeFloor); }
       if (type <= 2 && !old) markings(sp, type, w, ri, deckLift + (flag === 1 ? 0.16 : 0));
-      const road = { type, name, w, pts, idx: roads.length, bridge: flag === 1 };
+      const road = { type, name, w, pts, idx: roads.length, bridge: flag === 1, deckLift };
       roads.push(road);
       if (type <= 4) for (const [p, start] of [[pts[0], true], [pts[pts.length - 1], false]]) { const k = gk(p); if (!graph.has(k)) graph.set(k, []); graph.get(k).push({ road: road.idx, start }); }
       if (name >= 0) for (let i = 0; i < pts.length - 1; i++) {
