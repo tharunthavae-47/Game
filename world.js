@@ -230,7 +230,7 @@
     const asphaltBump = makeSurfaceBump(417, 1.15);
     const concreteBump = makeSurfaceBump(913, 0.72);
     const asph = G.antiTile(new T.MeshStandardMaterial({
-      name: 'asph', map: G.tex('asphalt.jpg'), bumpMap: asphaltBump, bumpScale: 0.075,
+      name: 'asph', color: 0x252a30, map: G.tex('asphalt.jpg'), bumpMap: asphaltBump, bumpScale: 0.075,
       roughness: 0.94, metalness: 0.015, vertexColors: true,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4
     }));
@@ -379,7 +379,7 @@
         ribbon(surf, sp, sw, deckSurfaceY, 0.14, tint, -Infinity, surfaceHeight);
         if (type !== 7) { disc(surf, sp[0], sw / 2, deckSurfaceY, 0.14, tint, -Infinity, surfaceHeight); disc(surf, sp[sp.length - 1], sw / 2, deckSurfaceY, 0.14, tint, -Infinity, surfaceHeight); }
       }
-      if (type <= 2 && !old) markings(sp, type, w, ri, deckLift + (flag === 1 ? 0.16 : 0), flag === 1 ? (x, z) => bridgeHeightAt(x, z, 0.035) : null);
+      if (type <= 2 && !old) markings(sp, type, w, ri, flag === 1 ? deckLift + 0.16 : 0, flag === 1 ? (x, z) => bridgeHeightAt(x, z, 0.035) : (x, z) => roadHeightAt(x, z, 0.035));
       const road = { type, name, w, pts, idx: roads.length, bridge: flag === 1, deckLift, rampLength, surfaceYAt: flag === 1 ? bridgeHeightAt : roadHeightAt };
       roads.push(road);
       if (type <= 4) for (const [p, start] of [[pts[0], true], [pts[pts.length - 1], false]]) { const k = gk(p); if (!graph.has(k)) graph.set(k, []); graph.get(k).push({ road: road.idx, start }); }
