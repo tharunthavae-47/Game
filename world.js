@@ -83,6 +83,46 @@
         if (roadPixels[1][i * 4 + 3] > 0) render[i] = Math.min(render[i], base - 0.25);
         if (roadPixels[2][i * 4 + 3] > 0) render[i] = Math.min(render[i], base - 0.45);
       }
+      // Löwenstrasse has a particularly steep hillside beside the carriageway.
+      // Follow the actual road profile and blend the hillside into it over 30 m.
+      const lowenRoads = D.roads.filter((road) => D.names[road[1]] === 'Löwenstrasse' && road[2] !== 2 && road[2] !== 1 && road.length >= 7);
+      if (lowenRoads.length) {
+        const segments = [];
+        for (const road of lowenRoads) {
+          const points = [];
+          for (let k = 3; k + 1 < road.length; k += 2) points.push([road[k], road[k + 1]]);
+          for (let p = 0; p < points.length - 1; p++) {
+            const a = points[p], b = points[p + 1];
+            segments.push({ a, b, ya: G.groundY(a[0], a[1]), yb: G.groundY(b[0], b[1]) });
+          }
+        }
+        const halfRoad = (ROAD_W[0] || 12) * 0.5 + 1;
+        const blendWidth = 30;
+        for (let j = 0; j < NE.nz; j++) for (let i = 0; i < NE.nx; i++) {
+          const x = NE.x0 + i * NE.step, z = NE.z0 + j * NE.step;
+          const k = j * NE.nx + i;
+          if (d[k * 4 + 3] > 110) continue;
+          let nearest = Infinity, roadHeight = 0;
+          for (const seg of segments) {
+            const dx = seg.b[0] - seg.a[0], dz = seg.b[1] - seg.a[1];
+            const len2 = dx * dx + dz * dz || 1;
+            const t = G.clamp(((x - seg.a[0]) * dx + (z - seg.a[1]) * dz) / len2, 0, 1);
+            const px = seg.a[0] + dx * t, pz = seg.a[1] + dz * t;
+            const dist = Math.hypot(x - px, z - pz);
+            if (dist < nearest) {
+              nearest = dist;
+              roadHeight = G.lerp(seg.ya, seg.yb, t);
+            }
+          }
+          if (nearest <= halfRoad + blendWidth) {
+            const t = G.clamp((nearest - halfRoad) / blendWidth, 0, 1);
+            const smooth = t * t * (3 - 2 * t);
+            const target = roadHeight - 0.25;
+            const blended = target + (land[k] - target) * smooth;
+            render[k] = Math.min(render[k], blended);
+          }
+        }
+      }
       NE.land = land; NE.render = render;
     }
 
