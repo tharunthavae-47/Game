@@ -61,7 +61,7 @@
       rm.strokeStyle = '#fff'; rm.lineCap = 'round'; rm.lineJoin = 'round';
       for (const r of D.roads) {
         if (r[2] === 2 || r[2] === 1 || r.length < 7) continue;
-        rm.lineWidth = ROAD_W[r[0]] + 4;
+        rm.lineWidth = ROAD_W[r[0]] + NE.step + 4;
         rm.beginPath(); rm.moveTo(r[3], r[4]);
         for (let k = 5; k + 1 < r.length; k += 2) rm.lineTo(r[k], r[k + 1]);
         rm.stroke();
@@ -69,7 +69,7 @@
       const roadPixels = rm.getImageData(0, 0, NE.nx, NE.nz).data;
       for (let i = 0; i < render.length; i++) {
         if (roadPixels[i * 4 + 3] > 0 && d[i * 4 + 3] <= 110) {
-          render[i] = Math.min(render[i], land[i] - 0.35);
+          render[i] = Math.min(render[i], land[i] - 0.65);
         }
       }
       NE.land = land; NE.render = render;
