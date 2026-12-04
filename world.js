@@ -245,15 +245,16 @@
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4
     }));
     const wood = new T.MeshStandardMaterial({ color: 0x6b4a2e, roughness: 0.85, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const bridgeAsph = new T.MeshStandardMaterial({ name: 'bridgeAsph', color: 0x252a30, roughness: 0.97, metalness: 0, side: T.DoubleSide, depthWrite: true });
     const mark = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
-    const roadMats = { asph, side, cobble, wood, mark };
+    const roadMats = { asph, bridgeAsph, side, cobble, wood, mark };
     const RB = bucketMap();
     const KB = bucketMap();
     const OT = G.ll(47.0518, 8.3045), CEN = G.ll(47.0505, 8.308);
     const nrm = new T.Vector3();
     const subdiv = (pts, maxL) => { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / maxL)); for (let k = 1; k <= n; k++) o.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); } return o; };
-    const gv = (b, x, z, yOff, uvs, col, minY = -Infinity) => { const y = Math.max(G.groundY(x, z) + yOff, minY); G.groundN(x, z, nrm); V(b, x, y, z, nrm.x, nrm.y, nrm.z, x * uvs, z * uvs, col); };
-    function ribbon(mat, pts, w, yOff, uvs, col = WHITE, minY = -Infinity) {
+    const gv = (b, x, z, yOff, uvs, col, minY = -Infinity, heightFn = null) => { const y = heightFn ? heightFn(x, z) : Math.max(G.groundY(x, z) + yOff, minY); G.groundN(x, z, nrm); V(b, x, y, z, nrm.x, nrm.y, nrm.z, x * uvs, z * uvs, col); };
+    function ribbon(mat, pts, w, yOff, uvs, col = WHITE, minY = -Infinity, heightFn = null) {
       const n = pts.length, L = [], R = [];
       for (let i = 0; i < n; i++) {
         const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
@@ -262,8 +263,8 @@
       }
       for (let i = 0; i < n - 1; i++) {
         const b = RB.at(mat + '|' + ck(pts[i][0], pts[i][1]));
-        gv(b, L[i][0], L[i][1], yOff, uvs, col, minY); gv(b, R[i][0], R[i][1], yOff, uvs, col, minY); gv(b, R[i + 1][0], R[i + 1][1], yOff, uvs, col, minY);
-        gv(b, L[i][0], L[i][1], yOff, uvs, col, minY); gv(b, R[i + 1][0], R[i + 1][1], yOff, uvs, col, minY); gv(b, L[i + 1][0], L[i + 1][1], yOff, uvs, col, minY);
+        gv(b, L[i][0], L[i][1], yOff, uvs, col, minY, heightFn); gv(b, R[i][0], R[i][1], yOff, uvs, col, minY, heightFn); gv(b, R[i + 1][0], R[i + 1][1], yOff, uvs, col, minY, heightFn);
+        gv(b, L[i][0], L[i][1], yOff, uvs, col, minY, heightFn); gv(b, R[i + 1][0], R[i + 1][1], yOff, uvs, col, minY, heightFn); gv(b, L[i + 1][0], L[i + 1][1], yOff, uvs, col, minY, heightFn);
       }
     }
     function disc(mat, p, r, yOff, uvs, col = WHITE, minY = -Infinity) {
@@ -273,7 +274,7 @@
         gv(b, p[0], p[1], yOff, uvs, col, minY); gv(b, p[0] + Math.cos(a1) * r, p[1] + Math.sin(a1) * r, yOff, uvs, col, minY); gv(b, p[0] + Math.cos(a0) * r, p[1] + Math.sin(a0) * r, yOff, uvs, col, minY);
       }
     }
-    function lineRange(pts, cum, d0, d1, off, w, col, yLift = 0) {
+    function lineRange(pts, cum, d0, d1, off, w, col, yLift = 0, heightFn = null) {
       let i = 0;
       const P = (d) => { while (i < pts.length - 2 && cum[i + 1] < d) i++; const a = pts[i], b = pts[i + 1], sl = cum[i + 1] - cum[i] || 1, t = (d - cum[i]) / sl; const tx = (b[0] - a[0]) / sl, tz = (b[1] - a[1]) / sl; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, tx, tz]; };
       for (let s = d0; s < d1 - 0.01; s += 2.5) {
@@ -281,21 +282,21 @@
         const q = (p, o) => [p[0] - p[3] * o, p[1] + p[2] * o];
         const a1 = q(A, off - w / 2), a2 = q(A, off + w / 2), b1 = q(B, off - w / 2), b2 = q(B, off + w / 2);
         const bk = RB.at('mark|' + ck(A[0], A[1]));
-        gv(bk, a1[0], a1[1], 0.16 + yLift, 0, col); gv(bk, a2[0], a2[1], 0.16 + yLift, 0, col); gv(bk, b2[0], b2[1], 0.16 + yLift, 0, col);
-        gv(bk, a1[0], a1[1], 0.16 + yLift, 0, col); gv(bk, b2[0], b2[1], 0.16 + yLift, 0, col); gv(bk, b1[0], b1[1], 0.16 + yLift, 0, col);
+        gv(bk, a1[0], a1[1], 0.16 + yLift, 0, col, -Infinity, heightFn); gv(bk, a2[0], a2[1], 0.16 + yLift, 0, col, -Infinity, heightFn); gv(bk, b2[0], b2[1], 0.16 + yLift, 0, col, -Infinity, heightFn);
+        gv(bk, a1[0], a1[1], 0.16 + yLift, 0, col, -Infinity, heightFn); gv(bk, b2[0], b2[1], 0.16 + yLift, 0, col, -Infinity, heightFn); gv(bk, b1[0], b1[1], 0.16 + yLift, 0, col, -Infinity, heightFn);
       }
     }
     const WL = [0.92, 0.92, 0.9], YL = [0.95, 0.72, 0.05];
-    function markings(pts, type, w, seed, yLift = 0) {
+    function markings(pts, type, w, seed, yLift = 0, heightFn = null) {
       const cum = [0]; for (let i = 0; i < pts.length - 1; i++) cum.push(cum[i] + Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]));
       const total = cum[cum.length - 1], trim = 9; if (total < 2 * trim + 4) return;
-      const dashed = (off) => { for (let d = trim; d < total - trim; d += 9) lineRange(pts, cum, d, Math.min(d + 3, total - trim), off, 0.15, WL, yLift); };
-      if (type === 0) { lineRange(pts, cum, trim, total - trim, -0.14, 0.12, WL, yLift); lineRange(pts, cum, trim, total - trim, 0.14, 0.12, WL, yLift); dashed(-3); dashed(3); }
+      const dashed = (off) => { for (let d = trim; d < total - trim; d += 9) lineRange(pts, cum, d, Math.min(d + 3, total - trim), off, 0.15, WL, yLift, heightFn); };
+      if (type === 0) { lineRange(pts, cum, trim, total - trim, -0.14, 0.12, WL, yLift, heightFn); lineRange(pts, cum, trim, total - trim, 0.14, 0.12, WL, yLift, heightFn); dashed(-3); dashed(3); }
       else dashed(0);
-      if (type <= 2) { lineRange(pts, cum, trim, total - trim, -(w / 2 - 0.42), 0.17, WL, yLift); lineRange(pts, cum, trim, total - trim, w / 2 - 0.42, 0.17, WL, yLift); }
+      if (type <= 2) { lineRange(pts, cum, trim, total - trim, -(w / 2 - 0.42), 0.17, WL, yLift, heightFn); lineRange(pts, cum, trim, total - trim, w / 2 - 0.42, 0.17, WL, yLift, heightFn); }
       if (total > 45) for (const [k, d0] of [[1, 3.5], [2, total - 7.5]]) {
         if (G.hash(seed * 3.7 + k) > 0.45) continue;
-        for (let o = -w / 2 + 0.6; o < w / 2 - 0.5; o += 1.0) lineRange(pts, cum, d0, d0 + 4, o + 0.25, 0.5, YL, yLift);
+        for (let o = -w / 2 + 0.6; o < w / 2 - 0.5; o += 1.0) lineRange(pts, cum, d0, d0 + 4, o + 0.25, 0.5, YL, yLift, heightFn);
       }
     }
 
@@ -306,30 +307,45 @@
       const type = r[0], name = r[1], flag = r[2]; if (flag === 2) return;
       const pts = ptsOf(r, 3); if (pts.length < 2) return;
       const w = ROAD_W[type];
-      // Keep bridge decks above the lake surface even where the DEM drops below water level.
-      // Calculate clearance from the lowest sampled point so the whole bridge (including approaches)
-      // stays consistently elevated instead of dipping beneath the animated water plane at y = 0.
+      // Build a gentle 24 m ramp at both bridge ends. The deck rises from the normal
+      // road level into a level section above the water, then descends smoothly again.
       const bridgeMinY = flag === 1 ? Math.min(...subdiv(pts, 2.5).map((p) => G.groundY(p[0], p[1]))) : 0;
       const deckLift = flag === 1 ? Math.max(1.5, 1.8 - bridgeMinY) : 0;
-      // Finer road sampling keeps each road segment close to the terrain triangles,
-      // especially on steep slopes where long quads can cut through the ground.
       const sp = subdiv(pts, 2.5);
       const old = Math.hypot(pts[0][0] - OT[0], pts[0][1] - OT[1]) < 330;
-      // Keep the shoulder narrow: a very wide second ribbon looks like a raised,
-      // separate floor on hills. Both layers follow the same sampled terrain.
-      if (type <= 4) { ribbon('side', sp, w + 2, 0.12 + deckLift, 0.28); disc('side', sp[0], (w + 2) / 2, 0.12 + deckLift, 0.28); disc('side', sp[sp.length - 1], (w + 2) / 2, 0.12 + deckLift, 0.28); }
-      // Road bridges use a continuous asphalt deck; only the dedicated wooden footbridges stay timber.
-      const surf = type === 7 ? 'wood' : flag === 1 ? 'asph' : type === 6 || (old && type >= 3) ? 'cobble' : 'asph';
+      const cum = [0]; for (let i = 0; i < pts.length - 1; i++) cum.push(cum[i] + Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]));
+      const total = cum[cum.length - 1], rampLength = 24;
+      const bridgeHeightAt = flag === 1 ? (x, z, extra = 0) => {
+        let bestD2 = Infinity, along = 0, ground = G.groundY(x, z);
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len2 = dx * dx + dz * dz || 1;
+          const t = G.clamp(((x - a[0]) * dx + (z - a[1]) * dz) / len2, 0, 1);
+          const px = a[0] + dx * t, pz = a[1] + dz * t, d2 = (x - px) ** 2 + (z - pz) ** 2;
+          if (d2 < bestD2) { bestD2 = d2; along = cum[i] + Math.sqrt(len2) * t; ground = G.groundY(px, pz); }
+        }
+        const ramp = G.clamp(Math.min(along, total - along) / rampLength, 0, 1);
+        const smooth = ramp * ramp * (3 - 2 * ramp);
+        const normalRoad = ground + 0.19;
+        const highDeck = Math.max(2.1, ground + deckLift + 0.30);
+        return normalRoad + (highDeck - normalRoad) * smooth + extra;
+      } : null;
+      // Do not draw a raised terrain-coloured shoulder underneath bridge asphalt.
+      if (type <= 4 && flag !== 1) { ribbon('side', sp, w + 2, 0.12, 0.28); disc('side', sp[0], (w + 2) / 2, 0.12, 0.28); disc('side', sp[sp.length - 1], (w + 2) / 2, 0.12, 0.28); }
+      // Bridges get a dedicated fully opaque dark-charcoal asphalt material.
+      const surf = type === 7 ? 'wood' : flag === 1 ? 'bridgeAsph' : type === 6 || (old && type >= 3) ? 'cobble' : 'asph';
       const asphaltTone = 0.76 + G.hash(ri) * 0.08; const tint = surf === 'asph' ? [asphaltTone, asphaltTone, asphaltTone * 1.02] : WHITE;
       const sw = type === 7 ? 4.2 : w;
       const deckSurfaceY = (flag === 1 ? 0.30 : 0.19) + deckLift;
-      // Bridge decks are real raised road surfaces, not markings floating over the lake.
-      // Keep every asphalt vertex above the animated water plane even if the sampled terrain is low.
-      const bridgeFloor = flag === 1 ? 2.1 : -Infinity;
-      ribbon(surf, sp, sw, deckSurfaceY, surf === 'cobble' ? 0.35 : 0.14, tint, bridgeFloor);
-      if (type !== 7) { disc(surf, sp[0], sw / 2, deckSurfaceY, surf === 'cobble' ? 0.35 : 0.14, tint, bridgeFloor); disc(surf, sp[sp.length - 1], sw / 2, deckSurfaceY, surf === 'cobble' ? 0.35 : 0.14, tint, bridgeFloor); }
-      if (type <= 2 && !old) markings(sp, type, w, ri, deckLift + (flag === 1 ? 0.16 : 0));
-      const road = { type, name, w, pts, idx: roads.length, bridge: flag === 1, deckLift };
+      if (flag === 1) {
+        ribbon(surf, sp, sw, deckSurfaceY, 0.14, WHITE, -Infinity, bridgeHeightAt);
+        disc(surf, sp[0], sw / 2, deckSurfaceY, 0.14, WHITE, -Infinity, (x, z) => bridgeHeightAt(x, z));
+        disc(surf, sp[sp.length - 1], sw / 2, deckSurfaceY, 0.14, WHITE, -Infinity, (x, z) => bridgeHeightAt(x, z));
+      } else {
+        ribbon(surf, sp, sw, deckSurfaceY, surf === 'cobble' ? 0.35 : 0.14, tint);
+        if (type !== 7) { disc(surf, sp[0], sw / 2, deckSurfaceY, surf === 'cobble' ? 0.35 : 0.14, tint); disc(surf, sp[sp.length - 1], sw / 2, deckSurfaceY, surf === 'cobble' ? 0.35 : 0.14, tint); }
+      }
+      if (type <= 2 && !old) markings(sp, type, w, ri, deckLift + (flag === 1 ? 0.16 : 0), flag === 1 ? (x, z) => bridgeHeightAt(x, z, 0.035) : null);
+      const road = { type, name, w, pts, idx: roads.length, bridge: flag === 1, deckLift, rampLength };
       roads.push(road);
       if (type <= 4) for (const [p, start] of [[pts[0], true], [pts[pts.length - 1], false]]) { const k = gk(p); if (!graph.has(k)) graph.set(k, []); graph.get(k).push({ road: road.idx, start }); }
       if (name >= 0) for (let i = 0; i < pts.length - 1; i++) {
