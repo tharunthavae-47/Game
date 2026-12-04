@@ -81,6 +81,7 @@
     if (W) { W.water.material.uniforms.sunDirection.value.copy(lightDir); W.water.material.uniforms.sunColor.value.set(t.night ? 0x6f7fa8 : t.sun); W.lampMat.emissiveIntensity = t.night * 7; W.poolMat.opacity = t.night * 0.55; }
     for (const s of spots) s.intensity = t.night ? 900 : 0;
     $('tod').textContent = t.name;
+    document.querySelectorAll('.pauseTimeBtn').forEach((button) => { const active = Number(button.dataset.time) === ti; button.classList.toggle('active', active); button.setAttribute('aria-pressed', String(active)); });
   }
 
   let pc = null, carIdx = 0, colorIdx = 0;
@@ -167,7 +168,6 @@
     if (keys[e.code]) return; keys[e.code] = true;
     if (!running) return;
     if (e.code === 'KeyC') cycleCamera();
-    if (e.code === 'KeyN') { ti = (ti + 1) % TIMES.length; applyTime(); toast(TIMES[ti].name); }
     if (e.code === 'KeyM') toggleMap();
     if (e.code === 'KeyR') resetToRoad();
     if (e.code === 'KeyT') { muted = !muted; if (AU) AU.master.gain.value = muted ? 0 : 0.6; toast(muted ? 'Ton aus' : 'Ton an'); }
@@ -765,6 +765,7 @@
     $('menuHome').hidden = true; $('menuSettingsPanel').hidden = true; $('menuLocations').hidden = false;
   }
   $('menuBtn').addEventListener('click', openPause);
+  document.querySelectorAll('.pauseTimeBtn').forEach((button) => button.addEventListener('click', () => { ti = Number(button.dataset.time); applyTime(); toast('Tageszeit: ' + TIMES[ti].name); }));
   $('pauseResume').addEventListener('click', closePause);
   $('pauseGarage').addEventListener('click', () => { closePause(); openGarage(); });
   $('pauseMain').addEventListener('click', backToMainMenu);
