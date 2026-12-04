@@ -495,8 +495,13 @@
     }
     const triangulate = (pts) => { try { return T.ShapeUtils.triangulateShape(pts.map((p) => new T.Vector2(p[0], p[1])), []); } catch (e) { return []; } };
 
+    // Eigenes Landmark-Modell für den Bahnhof Luzern.
+    const stationCenter = G.ll(47.0502, 8.3099);
+    const stationX = stationCenter[0], stationZ = stationCenter[1];
     D.buildings.forEach((b, bi) => {
       const info = bInfo[bi]; if (!info || info.A < 8) return;
+      // Bahnhofareal freihalten; hier entsteht das eigene Bahnhofsmodell.
+      if (Math.abs(info.cx - stationX) < 92 && Math.abs(info.cz - stationZ) < 92) return;
       const [hTag, kind, roofTag, bcol, rcol] = b;
       const { pts, A, cx, cz } = info; const sgn = info.area > 0 ? 1 : -1; const n = pts.length;
       const hs = G.hash(bi * 7.13), hs2 = G.hash(bi * 3.71);
@@ -588,6 +593,103 @@
     flush(BB, (m) => facM[m], world, true);
     flush(KB, (m) => facM[m], world, true);
     flush(RB, (m) => roadMats[m], world, false);
+    // Bahnhof Luzern: gewölbte Glas-Perronhalle, Stahlrippen und historisches Steinportal.
+    {
+      const station = new T.Group();
+      const sx = stationX, sz = stationZ, sy = G.groundY(sx, sz);
+      world.add(station);
+      const mat = (color, roughness = 0.8, metalness = 0) => new T.MeshStandardMaterial({ color, roughness, metalness });
+      const stone = mat(0xb8b4aa, 0.9), stoneLight = mat(0xd0cbc0, 0.86);
+      const steel = mat(0x454d55, 0.38, 0.78), darkSteel = mat(0x252c33, 0.48, 0.65);
+      const glass = new T.MeshPhysicalMaterial({ color: 0x9dbbc9, roughness: 0.2, metalness: 0.18, transparent: true, opacity: 0.72, side: T.DoubleSide, depthWrite: false });
+      const darkGlass = new T.MeshPhysicalMaterial({ color: 0x263d4b, roughness: 0.25, metalness: 0.22, transparent: true, opacity: 0.82, side: T.DoubleSide });
+      const addBox = (w, h, d, x, y, z, material, cast = true) => {
+        const mesh = new T.Mesh(new T.BoxGeometry(w, h, d), material);
+        mesh.position.set(sx + x, sy + y, sz + z); mesh.castShadow = cast; mesh.receiveShadow = true; station.add(mesh); return mesh;
+      };
+      // Fundament und langgestreckter Bahnhofskörper.
+      addBox(142, 1.6, 76, 0, 0.8, 25, stone);
+      addBox(136, 1.1, 70, 0, 1.9, 25, darkSteel);
+      addBox(132, 12, 2.2, 0, 8, -9, stoneLight);
+      addBox(132, 12, 2.2, 0, 8, 59, stone);
+      for (const z of [-9, 59]) {
+        addBox(128, 9.4, 0.42, 0, 8.2, z, glass, false);
+        for (let x = -63; x <= 63; x += 10.5) addBox(0.42, 11, 0.8, x, 7.8, z, steel);
+        addBox(132, 0.55, 1.1, 0, 13.5, z, darkSteel);
+      }
+      for (const x of [-67, 67]) {
+        addBox(1.4, 13, 68, x, 8, 25, stone);
+        addBox(0.5, 9.5, 54, x + (x < 0 ? 0.8 : -0.8), 8.2, 25, darkGlass, false);
+      }
+      // Durchgehendes gewölbtes Glasdach.
+      const roofGeo = new T.BufferGeometry(), roofPos = [], roofUv = [], roofIdx = [];
+      const nx = 48, nz = 18;
+      for (let ix = 0; ix <= nx; ix++) {
+        const x = -68 + (136 * ix) / nx;
+        for (let iz = 0; iz <= nz; iz++) {
+          const zOff = -35 + (70 * iz) / nz;
+          const archY = Math.sqrt(Math.max(0, 1 - (zOff / 35) ** 2));
+          roofPos.push(sx + x, sy + 14.5 + archY * 15, sz + 25 + zOff);
+          roofUv.push(ix / nx, iz / nz);
+          if (ix < nx && iz < nz) {
+            const a = ix * (nz + 1) + iz, b = a + nz + 1;
+            roofIdx.push(a, b, a + 1, b, b + 1, a + 1);
+          }
+        }
+      }
+      roofGeo.setAttribute('position', new T.Float32BufferAttribute(roofPos, 3));
+      roofGeo.setAttribute('uv', new T.Float32BufferAttribute(roofUv, 2));
+      roofGeo.setIndex(roofIdx); roofGeo.computeVertexNormals();
+      const roof = new T.Mesh(roofGeo, new T.MeshPhysicalMaterial({ color: 0x91aab7, roughness: 0.27, metalness: 0.22, transparent: true, opacity: 0.76, side: T.DoubleSide }));
+      roof.receiveShadow = true; station.add(roof);
+      // Sichtbare Stahlbögen über die ganze Hallenbreite.
+      for (let x = -64; x <= 64; x += 16) {
+        const points = [];
+        for (let j = 0; j <= 24; j++) {
+          const zOff = -35 + (70 * j) / 24;
+          const archY = Math.sqrt(Math.max(0, 1 - (zOff / 35) ** 2));
+          points.push(new T.Vector3(sx + x, sy + 14.5 + archY * 15, sz + 25 + zOff));
+        }
+        const curve = new T.CatmullRomCurve3(points);
+        const rib = new T.Mesh(new T.TubeGeometry(curve, 32, 0.34, 7, false), steel);
+        rib.castShadow = true; station.add(rib);
+      }
+      // Querträger und Stützen im Inneren.
+      for (let z = -7; z <= 57; z += 8) addBox(136, 0.22, 0.28, 0, 15.1 + 15 * Math.sqrt(Math.max(0, 1 - ((z - 25) / 35) ** 2)), z, darkSteel, false);
+      for (let x = -52; x <= 52; x += 26) {
+        addBox(0.65, 8, 0.65, x, 5.5, 4, steel);
+        addBox(0.65, 8, 0.65, x, 5.5, 46, steel);
+      }
+      for (const x of [-38, 0, 38]) {
+        addBox(8, 0.45, 1.1, x, 2.4, 5, darkSteel);
+        addBox(8, 0.45, 1.1, x, 2.4, 45, darkSteel);
+      }
+      // Historisches Steinportal auf der Seite des Bahnhofplatzes.
+      const portalZ = -15;
+      addBox(4.2, 14, 3.8, -12, 7, portalZ, stoneLight);
+      addBox(4.2, 14, 3.8, 12, 7, portalZ, stoneLight);
+      addBox(29, 2.2, 4.2, 0, 14.2, portalZ, stone);
+      const arch = new T.Mesh(new T.TorusGeometry(8.3, 1.25, 12, 48, Math.PI), stoneLight);
+      arch.position.set(sx, sy + 14.2, sz + portalZ); arch.castShadow = true; station.add(arch);
+      addBox(14.5, 12.5, 0.7, 0, 7.2, portalZ - 1.8, darkGlass, false);
+      addBox(34, 0.8, 5.2, 0, 16.2, portalZ, stoneLight);
+      // Uhr am Portal.
+      const clock = new T.Mesh(new T.CylinderGeometry(1.65, 1.65, 0.45, 32), mat(0xe6e0d0, 0.38, 0.1));
+      clock.rotation.x = Math.PI / 2; clock.position.set(sx, sy + 20.4, sz + portalZ - 2.1); station.add(clock);
+      const clockFace = new T.Mesh(new T.CircleGeometry(1.38, 32), mat(0x26323a, 0.35));
+      clockFace.position.set(sx, sy + 20.4, sz + portalZ - 2.36); station.add(clockFace);
+      addBox(0.12, 0.92, 0.08, 0, 20.55, portalZ - 2.43, stoneLight, false);
+      const hand = addBox(0.78, 0.1, 0.08, 0.25, 20.4, portalZ - 2.43, stoneLight, false);
+      hand.rotation.z = -0.42;
+      const signCanvas = G.canvas(1024, 128), signCtx = signCanvas.getContext('2d');
+      signCtx.fillStyle = '#26333c'; signCtx.fillRect(0, 0, 1024, 128);
+      signCtx.fillStyle = '#f4f1e8'; signCtx.font = 'bold 66px Arial'; signCtx.textAlign = 'center'; signCtx.textBaseline = 'middle';
+      signCtx.fillText('BAHNHOF LUZERN', 512, 66);
+      const signTex = new T.CanvasTexture(signCanvas); signTex.colorSpace = T.SRGBColorSpace;
+      const sign = new T.Mesh(new T.PlaneGeometry(23, 2.9), new T.MeshBasicMaterial({ map: signTex, side: T.DoubleSide }));
+      sign.position.set(sx, sy + 17.7, sz + portalZ - 2.25); station.add(sign);
+    }
+
 
     const treeGroup = new T.Group(); world.add(treeGroup);
     function mergeColored(parts) {
