@@ -353,13 +353,19 @@
       }
     }
 
+    const oldFacade = G.tex('facade_old.jpg'), classicFacade = G.tex('facade_classic.jpg');
+    const modernFacade = G.tex('facade_modern.jpg'), shopFacade = G.tex('shop.jpg');
+    const roofTexture = G.tex('roof.jpg'), concreteTexture = G.tex('sidewalk.jpg');
+    // The existing facade maps already contain window layouts. Reusing them as
+    // subtle bump maps gives those details depth while keeping the wall meshes
+    // as clean, separate shells for a future interior/doorway system.
     const facM = {
-      old: G.facadeGlow(new T.MeshStandardMaterial({ map: G.tex('facade_old.jpg'), vertexColors: true, roughness: 0.88, side: T.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0 }), false),
-      classic: G.facadeGlow(new T.MeshStandardMaterial({ map: G.tex('facade_classic.jpg'), vertexColors: true, roughness: 0.85, side: T.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0 }), false),
-      modern: G.facadeGlow(new T.MeshStandardMaterial({ map: G.tex('facade_modern.jpg'), vertexColors: true, roughness: 0.6, metalness: 0.05, side: T.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0 }), false),
-      shop: G.facadeGlow(new T.MeshStandardMaterial({ map: G.tex('shop.jpg'), vertexColors: true, roughness: 0.6, side: T.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0 }), true),
-      roof: G.antiTile(new T.MeshStandardMaterial({ name: 'roof', map: G.tex('roof.jpg'), vertexColors: true, roughness: 0.8, side: T.DoubleSide })),
-      flat: G.antiTile(new T.MeshStandardMaterial({ name: 'flat', map: G.tex('sidewalk.jpg'), color: 0x8a8885, vertexColors: true, roughness: 0.95, side: T.DoubleSide })),
+      old: G.facadeGlow(new T.MeshStandardMaterial({ map: oldFacade, bumpMap: oldFacade, bumpScale: 0.035, vertexColors: true, roughness: 0.84, metalness: 0, side: T.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0 }), false),
+      classic: G.facadeGlow(new T.MeshStandardMaterial({ map: classicFacade, bumpMap: classicFacade, bumpScale: 0.045, vertexColors: true, roughness: 0.78, metalness: 0.015, side: T.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0 }), false),
+      modern: G.facadeGlow(new T.MeshStandardMaterial({ map: modernFacade, bumpMap: modernFacade, bumpScale: 0.065, vertexColors: true, roughness: 0.48, metalness: 0.12, side: T.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0 }), false),
+      shop: G.facadeGlow(new T.MeshStandardMaterial({ map: shopFacade, bumpMap: shopFacade, bumpScale: 0.05, vertexColors: true, roughness: 0.42, metalness: 0.08, side: T.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0 }), true),
+      roof: G.antiTile(new T.MeshStandardMaterial({ name: 'roof', map: roofTexture, bumpMap: roofTexture, bumpScale: 0.11, vertexColors: true, roughness: 0.86, side: T.DoubleSide })),
+      flat: G.antiTile(new T.MeshStandardMaterial({ name: 'flat', map: concreteTexture, bumpMap: concreteTexture, bumpScale: 0.035, color: 0x8a8885, vertexColors: true, roughness: 0.93, side: T.DoubleSide })),
       woodb: wood,
     };
     for (const k of ['old', 'classic', 'modern', 'shop']) facM[k].emissiveMap = null;
