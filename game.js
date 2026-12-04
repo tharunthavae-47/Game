@@ -551,7 +551,8 @@
       pc.root.localToWorld(look.set(30, eye[1] - 0.6, eye[2])); camera.lookAt(look);
     } else {
       let d = (camMode === 0 ? 6.4 + S.L * 0.1 : 11) + (S.camD || 0), hgt = (camMode === 0 ? 2.0 : 4.2) + (S.camH || 0);
-      const cameraHeading = P.h + camLookYaw;\n      const diff = Math.atan2(Math.sin(cameraHeading - camYaw), Math.cos(cameraHeading - camYaw));
+      const cameraHeading = P.h + camLookYaw;
+      const diff = Math.atan2(Math.sin(cameraHeading - camYaw), Math.cos(cameraHeading - camYaw));
       camYaw += diff * Math.min(1, dt * 3.5);
       let tx = P.x - Math.cos(camYaw) * d, tz = P.z - Math.sin(camYaw) * d;
       for (let s = 1; s <= 12; s++) { const f = s / 12, x = P.x + (tx - P.x) * f, z = P.z + (tz - P.z) * f; if (G.camBlock(x, z)) { const f2 = Math.max(0.25, (s - 1.5) / 12); tx = P.x + (tx - P.x) * f2 / f; tz = P.z + (tz - P.z) * f2 / f; break; } }
