@@ -1,10 +1,6 @@
 (window.__parts = window.__parts || []).push(function () {
   const T = window.THREE, G = window.G, A = window.ADDONS, D = window.LUZ;
   const $ = (id) => document.getElementById(id);
-  // Startmenü-Aktionen sofort registrieren, bevor aufwendige 3D-Systeme initialisiert werden.
-  // openGarage ist eine Function Declaration und daher innerhalb dieses Parts bereits verfügbar.
-  $('menuPlay').addEventListener('click', () => openGarage('select'));
-  $('menuGarage').addEventListener('click', () => openGarage('browse'));
   const status = (t) => { $('status').textContent = t; };
 
   let renderer;
@@ -876,6 +872,13 @@
   $('garageClose').addEventListener('click', () => closeGarage(false));
   $('garageChoose').addEventListener('click', () => closeGarage(true));
   $('garageModal').addEventListener('click', (e) => { if (e.target === $('garageModal')) closeGarage(false); });
+  // API für die bereits vor dem Engine-Load gebundenen Startmenü-Buttons bereitstellen.
+  window.DRIVE47_OPEN_GARAGE = openGarage;
+  if (window.__drive47PendingMenu) {
+    const pendingMode = window.__drive47PendingMenu;
+    window.__drive47PendingMenu = null;
+    openGarage(pendingMode);
+  }
   addEventListener('keydown', (e) => {
     if (e.code === 'Escape' && !$('garageModal').hidden) closeGarage(false);
     else if (!$('garageModal').hidden && e.code === 'ArrowLeft') stepGarage(-1);
