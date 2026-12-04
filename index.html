@@ -646,21 +646,38 @@
 <script src="./world.js"></script>
 <script src="./game.js"></script>
 <script type="module">
-  import * as THREE from 'three';
-  import { Sky } from 'https://esm.sh/three@0.162.0/examples/jsm/objects/Sky.js?external=three';
-  import { Water } from 'https://esm.sh/three@0.162.0/examples/jsm/objects/Water.js?external=three';
-  import { EffectComposer } from 'https://esm.sh/three@0.162.0/examples/jsm/postprocessing/EffectComposer.js?external=three';
-  import { RenderPass } from 'https://esm.sh/three@0.162.0/examples/jsm/postprocessing/RenderPass.js?external=three';
-  import { UnrealBloomPass } from 'https://esm.sh/three@0.162.0/examples/jsm/postprocessing/UnrealBloomPass.js?external=three';
-  import { ShaderPass } from 'https://esm.sh/three@0.162.0/examples/jsm/postprocessing/ShaderPass.js?external=three';
-  import { OutputPass } from 'https://esm.sh/three@0.162.0/examples/jsm/postprocessing/OutputPass.js?external=three';
-  import { SMAAPass } from 'https://esm.sh/three@0.162.0/examples/jsm/postprocessing/SMAAPass.js?external=three';
-  import { GLTFLoader } from 'https://esm.sh/three@0.162.0/examples/jsm/loaders/GLTFLoader.js?external=three';
-  import { mergeGeometries } from 'https://esm.sh/three@0.162.0/examples/jsm/utils/BufferGeometryUtils.js?external=three';
-  window.THREE = THREE;
-  window.ADDONS = { Sky, Water, EffectComposer, RenderPass, UnrealBloomPass, ShaderPass, OutputPass, SMAAPass, GLTFLoader, mergeGeometries };
-  try { for (const part of window.__parts || []) part(); }
-  catch (e) { console.error(e); document.getElementById('status').textContent = 'Fehler: ' + e.message; }
+  const status = document.getElementById('status');
+  try {
+    // Dynamische Imports: Fehler beim CDN-Laden werden so sichtbar angezeigt,
+    // statt die Seite still bei "Lade 3D-Engine" stehen zu lassen.
+    status.textContent = 'Lade 3D-Engine …';
+    const base = 'https://esm.sh/three@0.162.0';
+    const [THREE, skyMod, waterMod, composerMod, renderMod, bloomMod, shaderMod, outputMod, smaaMod, gltfMod, geometryMod] = await Promise.all([
+      import('three'),
+      import(base + '/examples/jsm/objects/Sky.js?external=three'),
+      import(base + '/examples/jsm/objects/Water.js?external=three'),
+      import(base + '/examples/jsm/postprocessing/EffectComposer.js?external=three'),
+      import(base + '/examples/jsm/postprocessing/RenderPass.js?external=three'),
+      import(base + '/examples/jsm/postprocessing/UnrealBloomPass.js?external=three'),
+      import(base + '/examples/jsm/postprocessing/ShaderPass.js?external=three'),
+      import(base + '/examples/jsm/postprocessing/OutputPass.js?external=three'),
+      import(base + '/examples/jsm/postprocessing/SMAAPass.js?external=three'),
+      import(base + '/examples/jsm/loaders/GLTFLoader.js?external=three'),
+      import(base + '/examples/jsm/utils/BufferGeometryUtils.js?external=three')
+    ]);
+    window.THREE = THREE;
+    window.ADDONS = {
+      Sky: skyMod.Sky, Water: waterMod.Water, EffectComposer: composerMod.EffectComposer,
+      RenderPass: renderMod.RenderPass, UnrealBloomPass: bloomMod.UnrealBloomPass,
+      ShaderPass: shaderMod.ShaderPass, OutputPass: outputMod.OutputPass,
+      SMAAPass: smaaMod.SMAAPass, GLTFLoader: gltfMod.GLTFLoader,
+      mergeGeometries: geometryMod.mergeGeometries
+    };
+    for (const part of window.__parts || []) part();
+  } catch (e) {
+    console.error('DRIVE47 3D-Engine konnte nicht geladen werden:', e);
+    status.textContent = '3D-Engine-Fehler: ' + (e?.message || String(e));
+  }
 </script>
 </body>
 </html>
