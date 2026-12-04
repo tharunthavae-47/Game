@@ -111,7 +111,7 @@
   .footTouch .pedal { pointer-events:auto; }
   #footInteract { position:fixed; z-index:9; right:18px; top:50%; transform:translateY(-50%); min-width:112px; min-height:52px; padding:10px 14px; border:1px solid rgba(255,255,255,.3); border-radius:14px; background:linear-gradient(145deg,#1c69d4,#163c70); color:#fff; font:700 12px Geist,sans-serif; letter-spacing:.05em; box-shadow:0 6px 20px rgba(0,0,0,.4); cursor:pointer; }
   #footInteract:active { filter:brightness(1.25); }
-  .touch[hidden], .footTouch[hidden], #speedo[hidden] { display:none!important; }
+   .touch[hidden], .footTouch[hidden], #speedo[hidden], .cameraTouch[hidden] { display:none!important; }
   body.on-foot .touch { display:none!important; }
   body.on-foot .footTouch { display:none; }
   body.on-foot .help { display:none!important; }
@@ -389,7 +389,7 @@
     <div class="rpm" aria-hidden="true"><div id="rpmFill"></div></div>
   </div>
   <div class="panel help">
-    <kbd>W A S D</kbd> fahren · <kbd>E</kbd> aus-/einsteigen · <kbd>Leertaste</kbd> Handbremse · <kbd>Shift</kbd> Boost<br>
+    <kbd>W A S D</kbd> fahren · <kbd>X</kbd> aus-/einsteigen · <kbd>Leertaste</kbd> Handbremse · <kbd>Shift</kbd> Boost<br>
     <kbd>C</kbd> Kamera · <kbd>V</kbd> Auto wechseln · 
     <kbd>M</kbd> Karte · <kbd>H</kbd> Hupe · <kbd>R</kbd> Zurück auf Strasse · <kbd>T</kbd> Ton
     <span class="gunHelp"><br><kbd>Q</kbd> <kbd>E</kbd> Turm drehen · <kbd>F</kbd> Schiessen (gedrückt halten)</span>
