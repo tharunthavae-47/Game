@@ -486,7 +486,12 @@
 <script src="./data.js"></script>
 <script src="./dem.js"></script>
 <script type="importmap">
-{ "imports": { "three": "https://esm.sh/three@0.162.0" } }
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.162.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/"
+  }
+}
 </script>
 </head>
 <body>
@@ -641,30 +646,51 @@
     document.addEventListener('keydown', requestLandscape);
   })();
 </script>
+<script>
+  // Frühzeitige Fehleranzeige auch für klassische Skripte und abgelehnte Promises.
+  window.addEventListener('error', (event) => {
+    const el = document.getElementById('status');
+    if (el) el.textContent = 'JavaScript-Fehler: ' + (event.message || 'Unbekannter Skriptfehler');
+    console.error('DRIVE47 Skriptfehler:', event.error || event.message);
+  });
+  window.addEventListener('unhandledrejection', (event) => {
+    const el = document.getElementById('status');
+    if (el) el.textContent = 'Ladefehler: ' + (event.reason?.message || String(event.reason));
+    console.error('DRIVE47 Promise-Fehler:', event.reason);
+  });
+  setTimeout(() => {
+    const el = document.getElementById('status');
+    if (el && el.textContent.includes('Lade 3D-Engine')) {
+      el.textContent = 'Zeitüberschreitung beim Laden der 3D-Engine. Bitte Seite neu laden.';
+    }
+  }, 20000);
+</script>
 <script src="./lib.js"></script>
 <script src="./car.js"></script>
 <script src="./world.js"></script>
 <script src="./game.js"></script>
 <script type="module">
   const status = document.getElementById('status');
+  const withTimeout = (promise, ms) => Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error('CDN-Antwort nach ' + (ms / 1000) + ' Sekunden ausgeblieben')), ms))
+  ]);
   try {
-    // Dynamische Imports: Fehler beim CDN-Laden werden so sichtbar angezeigt,
-    // statt die Seite still bei "Lade 3D-Engine" stehen zu lassen.
     status.textContent = 'Lade 3D-Engine …';
-    const base = 'https://esm.sh/three@0.162.0';
-    const [THREE, skyMod, waterMod, composerMod, renderMod, bloomMod, shaderMod, outputMod, smaaMod, gltfMod, geometryMod] = await Promise.all([
+    const modules = await withTimeout(Promise.all([
       import('three'),
-      import(base + '/examples/jsm/objects/Sky.js?external=three'),
-      import(base + '/examples/jsm/objects/Water.js?external=three'),
-      import(base + '/examples/jsm/postprocessing/EffectComposer.js?external=three'),
-      import(base + '/examples/jsm/postprocessing/RenderPass.js?external=three'),
-      import(base + '/examples/jsm/postprocessing/UnrealBloomPass.js?external=three'),
-      import(base + '/examples/jsm/postprocessing/ShaderPass.js?external=three'),
-      import(base + '/examples/jsm/postprocessing/OutputPass.js?external=three'),
-      import(base + '/examples/jsm/postprocessing/SMAAPass.js?external=three'),
-      import(base + '/examples/jsm/loaders/GLTFLoader.js?external=three'),
-      import(base + '/examples/jsm/utils/BufferGeometryUtils.js?external=three')
-    ]);
+      import('three/addons/objects/Sky.js'),
+      import('three/addons/objects/Water.js'),
+      import('three/addons/postprocessing/EffectComposer.js'),
+      import('three/addons/postprocessing/RenderPass.js'),
+      import('three/addons/postprocessing/UnrealBloomPass.js'),
+      import('three/addons/postprocessing/ShaderPass.js'),
+      import('three/addons/postprocessing/OutputPass.js'),
+      import('three/addons/postprocessing/SMAAPass.js'),
+      import('three/addons/loaders/GLTFLoader.js'),
+      import('three/addons/utils/BufferGeometryUtils.js')
+    ]), 18000);
+    const [THREE, skyMod, waterMod, composerMod, renderMod, bloomMod, shaderMod, outputMod, smaaMod, gltfMod, geometryMod] = modules;
     window.THREE = THREE;
     window.ADDONS = {
       Sky: skyMod.Sky, Water: waterMod.Water, EffectComposer: composerMod.EffectComposer,
@@ -673,10 +699,20 @@
       SMAAPass: smaaMod.SMAAPass, GLTFLoader: gltfMod.GLTFLoader,
       mergeGeometries: geometryMod.mergeGeometries
     };
-    for (const part of window.__parts || []) part();
+    const parts = window.__parts || [];
+    status.textContent = 'Initialisiere Spielsysteme …';
+    for (let i = 0; i < parts.length; i++) {
+      status.textContent = 'Initialisiere Spielsystem ' + (i + 1) + ' von ' + parts.length + ' …';
+      try { parts[i](); }
+      catch (error) {
+        console.error('DRIVE47 Initialisierungsschritt ' + (i + 1) + ':', error);
+        status.textContent = 'Fehler in Spielsystem ' + (i + 1) + ': ' + (error?.message || String(error));
+        throw error;
+      }
+    }
   } catch (e) {
-    console.error('DRIVE47 3D-Engine konnte nicht geladen werden:', e);
-    status.textContent = '3D-Engine-Fehler: ' + (e?.message || String(e));
+    console.error('DRIVE47 Startfehler:', e);
+    status.textContent = 'Startfehler: ' + (e?.message || String(e));
   }
 </script>
 </body>
