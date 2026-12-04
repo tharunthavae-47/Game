@@ -100,6 +100,21 @@
   .cameraTouch { display: none; position: fixed; z-index: 7; right: max(14px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); min-width: 76px; min-height: 58px; padding: 8px 10px; border: 1px solid rgba(255,255,255,.34); border-radius: 15px; background: linear-gradient(145deg, rgba(35,57,82,.96), rgba(10,18,30,.97)); color: #fff; box-shadow: 0 5px 18px rgba(0,0,0,.42), inset 0 1px rgba(255,255,255,.16); font: 700 11px Geist,sans-serif; letter-spacing: .06em; flex-direction: column; align-items: center; justify-content: center; gap: 3px; pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .cameraTouch span:first-child { font-size: 22px; line-height: 1; }
   .cameraTouch:active { filter: brightness(1.35); transform: translateY(-50%) scale(.96); }
+  .footTouch { display:none; position:fixed; z-index:8; inset:auto 0 max(12px,env(safe-area-inset-bottom)) 0; padding:0 max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left)); align-items:flex-end; justify-content:space-between; pointer-events:none; }
+  .footMove { display:grid; grid-template-columns:repeat(3,58px); grid-template-rows:repeat(2,58px); gap:6px; pointer-events:auto; }
+  .footMove button { border:1px solid rgba(255,255,255,.3); color:#fff; background:linear-gradient(145deg,rgba(66,83,105,.94),rgba(15,22,32,.96)); border-radius:50%; font:700 25px Geist,sans-serif; touch-action:none; pointer-events:auto; box-shadow:0 5px 18px rgba(0,0,0,.38); }
+  .footMove button:nth-child(1) { grid-column:1; grid-row:1; }
+  .footMove button:nth-child(2) { grid-column:2; grid-row:1; }
+  .footMove button:nth-child(3) { grid-column:3; grid-row:1; }
+  .footMove button:nth-child(4) { grid-column:2; grid-row:2; }
+  .footTouch .pedal { pointer-events:auto; }
+  #footInteract { position:fixed; z-index:9; right:18px; top:50%; transform:translateY(-50%); min-width:112px; min-height:52px; padding:10px 14px; border:1px solid rgba(255,255,255,.3); border-radius:14px; background:linear-gradient(145deg,#1c69d4,#163c70); color:#fff; font:700 12px Geist,sans-serif; letter-spacing:.05em; box-shadow:0 6px 20px rgba(0,0,0,.4); cursor:pointer; }
+  #footInteract:active { filter:brightness(1.25); }
+  .touch[hidden], .footTouch[hidden], #speedo[hidden] { display:none!important; }
+  body.on-foot .touch { display:none!important; }
+  body.on-foot .footTouch { display:flex; }
+  body.on-foot .help { display:none!important; }
+  body.on-foot #weapon { display:none!important; }
   .touch { display: none; position: fixed; z-index: 5; inset: auto 0 max(12px, env(safe-area-inset-bottom)) 0; padding: 0 max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left)); align-items: flex-end; justify-content: space-between; pointer-events: none; }
   .touchGroup { display: flex; align-items: flex-end; gap: 12px; pointer-events: auto; }
   .touch button { border: 1px solid rgba(255,255,255,.3); color: #fff; font: 700 15px Geist, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; box-shadow: 0 5px 18px rgba(0,0,0,.38), inset 0 1px rgba(255,255,255,.16); }
@@ -134,7 +149,7 @@
   #rotateHint .rotateIcon { font-size: 58px; animation: rotatePhone 1.8s ease-in-out infinite; }
   @keyframes rotatePhone { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(90deg); } }
   @media (hover: none) and (pointer: coarse) {
-    .touch { display: flex; } .cameraTouch { display: flex; } .help { display: none; }
+    .touch { display: flex; } .footTouch { display:flex; } #footInteract { display:block; } .cameraTouch { display: flex; } .help { display: none; }
     #miniWrap { width: 108px; height: 108px; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
     .tl { top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); min-width: 150px; padding: 8px 10px; }
     .tl #streetName { font-size: 15px; } .speedo { right: 12px; bottom: 112px; width: 145px; padding: 8px 10px; gap: 5px; }
@@ -367,13 +382,13 @@
   <div id="miniWrap"><canvas id="mini" width="184" height="184" aria-label="Minikarte"></canvas></div>
   <button id="menuBtn" type="button" aria-label="Menü öffnen"><span class="garageIcon">☰</span><span>Menü</span></button>
   <button id="cameraBtn" class="cameraTouch" type="button" aria-label="Kameraansicht wechseln"><span aria-hidden="true">📷</span><span>KAMERA</span></button>
-  <div class="panel speedo">
+  <div id="speedo" class="panel speedo">
     <div class="stripe" aria-hidden="true"></div>
     <div class="speedRow"><span id="kmh">0</span><span class="unit">km/h</span><span id="gear">N</span></div>
     <div class="rpm" aria-hidden="true"><div id="rpmFill"></div></div>
   </div>
   <div class="panel help">
-    <kbd>W A S D</kbd> fahren · <kbd>Leertaste</kbd> Handbremse · <kbd>Shift</kbd> Boost<br>
+    <kbd>W A S D</kbd> fahren · <kbd>E</kbd> aus-/einsteigen · <kbd>Leertaste</kbd> Handbremse · <kbd>Shift</kbd> Boost<br>
     <kbd>C</kbd> Kamera · <kbd>V</kbd> Auto wechseln · 
     <kbd>M</kbd> Karte · <kbd>H</kbd> Hupe · <kbd>R</kbd> Zurück auf Strasse · <kbd>T</kbd> Ton
     <span class="gunHelp"><br><kbd>Q</kbd> <kbd>E</kbd> Turm drehen · <kbd>F</kbd> Schiessen (gedrückt halten)</span>
@@ -390,7 +405,7 @@
     </div>
     <button class="fireBtn" data-key="KeyF" aria-label="Schiessen, gedrückt halten">FEUER</button>
   </div>
-  <div class="touch" aria-label="Mobile Fahrzeugsteuerung">
+  <div id="touch" class="touch" aria-label="Mobile Fahrzeugsteuerung">
     <div class="touchGroup">
       <button class="steerBtn" data-key="KeyA" aria-label="Nach links lenken">‹</button>
       <button class="steerBtn" data-key="KeyD" aria-label="Nach rechts lenken">›</button>
@@ -401,6 +416,16 @@
       <button class="pedal gas" data-key="KeyW" aria-label="Gas gedrückt halten"><span>▴</span><span>GAS</span></button>
     </div>
   </div>
+  <div id="footTouch" class="footTouch" hidden aria-label="Fussgängersteuerung">
+    <div class="footMove">
+      <button class="steerBtn" data-key="KeyA" aria-label="Nach links drehen">↶</button>
+      <button class="steerBtn" data-key="KeyW" aria-label="Vorwärts laufen">↑</button>
+      <button class="steerBtn" data-key="KeyD" aria-label="Nach rechts drehen">↷</button>
+      <button class="steerBtn" data-key="KeyS" aria-label="Rückwärts laufen">↓</button>
+    </div>
+    <button class="pedal gas" data-key="ShiftLeft" aria-label="Sprinten gedrückt halten"><span>🏃</span><span>SPRINT</span></button>
+  </div>
+  <button id="footInteract" type="button">AUSSTEIGEN</button>
   <div id="rotateHint" aria-live="polite"><div class="rotateCard"><div class="rotateIcon">📱</div><strong>Bitte Handy drehen</strong><span>Bitte drehe dein Handy ins Querformat, um DRIVE47 zu starten.</span></div></div>
   <div id="bigmap" hidden><canvas id="bigmapCanvas" aria-label="Stadtkarte Luzern"></canvas></div>
 </div>
