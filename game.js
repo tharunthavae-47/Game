@@ -50,9 +50,8 @@
   let smaa = null; if (!isGL2) { smaa = new A.SMAAPass(innerWidth, innerHeight); composer.addPass(smaa); }
 
   const QUAL = [{ name: 'Ultra', pr: Math.min(devicePixelRatio, 2), sh: 4096, bloom: true }, { name: 'Hoch', pr: Math.min(devicePixelRatio, 1.25), sh: 2048, bloom: true }, { name: 'Leistung', pr: 1, sh: 1024, bloom: false }];
-  let qi = devicePixelRatio > 1.5 || /Mobi/.test(navigator.userAgent) ? 1 : 0;
-  const LITE = /lite/.test(location.search);
-  if (LITE) { QUAL.push({ name: 'Test', pr: 0.5, sh: 512, bloom: false }); qi = 3; }
+  // DRIVE47 verwendet dauerhaft die feste Grafikqualität Hoch.
+  let qi = 1;
   function applyQuality() {
     const q = QUAL[qi]; renderer.setPixelRatio(q.pr); composer.setPixelRatio(q.pr); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
     sun.shadow.mapSize.set(q.sh, q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
@@ -169,7 +168,6 @@
     if (!running) return;
     if (e.code === 'KeyC') cycleCamera();
     if (e.code === 'KeyN') { ti = (ti + 1) % TIMES.length; applyTime(); toast(TIMES[ti].name); }
-    if (e.code === 'KeyG') { qi = (qi + 1) % QUAL.length; applyQuality(); toast('Grafik: ' + QUAL[qi].name); }
     if (e.code === 'KeyM') toggleMap();
     if (e.code === 'KeyR') resetToRoad();
     if (e.code === 'KeyT') { muted = !muted; if (AU) AU.master.gain.value = muted ? 0 : 0.6; toast(muted ? 'Ton aus' : 'Ton an'); }
