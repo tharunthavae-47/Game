@@ -221,11 +221,60 @@
     {
       const { Water } = window.ADDONS;
       const normals = G.tex('waternormals.jpg', false);
-      const water = new Water(new T.PlaneGeometry(70000, 70000), {
+      // Water is built only inside the mapped lake/river polygons. A huge plane
+      // used to cover roads, bridges and land everywhere at y=0.
+      const waterPolys = D.water
+        .filter((poly) => poly[0] !== -1)
+        .map((poly) => ptsOf(poly, 0))
+        .filter((poly) => poly.length >= 3);
+      const waterHoles = D.water
+        .filter((poly) => poly[0] === -1)
+        .map((poly) => ptsOf(poly, 1))
+        .filter((poly) => poly.length >= 3);
+      const polygonArea = (poly) => Math.abs(poly.reduce((sum, p, i) => {
+        const q = poly[(i + 1) % poly.length];
+        return sum + p[0] * q[1] - q[0] * p[1];
+      }, 0) * 0.5);
+      const assignedHoles = waterPolys.map(() => []);
+      for (const hole of waterHoles) {
+        const candidates = [];
+        for (let i = 0; i < waterPolys.length; i++) {
+          const flat = waterPolys[i].flat();
+          if (pip(hole[0][0], hole[0][1], flat)) candidates.push(i);
+        }
+        if (candidates.length) {
+          candidates.sort((a, b) => polygonArea(waterPolys[a]) - polygonArea(waterPolys[b]));
+          assignedHoles[candidates[0]].push(hole);
+        }
+      }
+      const waterPositions = [], waterUvs = [], waterIndices = [];
+      for (let i = 0; i < waterPolys.length; i++) {
+        const contour = waterPolys[i].map((p) => new T.Vector2(p[0], p[1]));
+        const holes = assignedHoles[i].map((poly) => poly.map((p) => new T.Vector2(p[0], p[1])));
+        const vertices = contour.concat(...holes);
+        const faces = T.ShapeUtils.triangulateShape(contour, holes);
+        for (const face of faces) {
+          const a = vertices[face[0]], b = vertices[face[1]], c = vertices[face[2]];
+          // Keep every triangle facing upward for the animated water material.
+          const crossY = (b.y - a.y) * (c.x - a.x) - (b.x - a.x) * (c.y - a.y);
+          const tri = crossY >= 0 ? [a, b, c] : [a, c, b];
+          for (const p of tri) {
+            waterIndices.push(waterPositions.length / 3);
+            waterPositions.push(p.x, 0.035, p.y);
+            waterUvs.push(p.x / 120, p.y / 120);
+          }
+        }
+      }
+      const waterGeometry = new T.BufferGeometry();
+      waterGeometry.setAttribute('position', new T.Float32BufferAttribute(waterPositions, 3));
+      waterGeometry.setAttribute('uv', new T.Float32BufferAttribute(waterUvs, 2));
+      waterGeometry.setIndex(waterIndices);
+      waterGeometry.computeVertexNormals();
+      const water = new Water(waterGeometry, {
         textureWidth: 1024, textureHeight: 1024, waterNormals: normals, sunDirection: new T.Vector3(0, 1, 0),
         sunColor: 0xffe7c4, waterColor: 0x123f50, distortionScale: 2.35, fog: true,
       });
-      water.rotation.x = -Math.PI / 2; water.position.y = 0;
+      water.material.side = T.DoubleSide;
       water.material.uniforms.size.value = 1.65;
       world.add(water); out.water = water;
     }
@@ -380,8 +429,10 @@
         }
         const ramp = G.clamp(Math.min(along, total - along) / rampLength, 0, 1);
         const smooth = ramp * ramp * (3 - 2 * ramp);
-        const normalRoad = ground + 0.19;
-        const highDeck = Math.max(2.1, ground + deckLift + 0.30);
+        // Match the smoothed road profile at the bridge ends so the deck joins
+        // the adjoining asphalt without a visible vertical lip.
+        const normalRoad = roadHeightAt(x, z);
+        const highDeck = Math.max(normalRoad + 1.5, ground + deckLift + 0.30);
         return normalRoad + (highDeck - normalRoad) * smooth + extra;
       } : null;
       // Do not draw a raised terrain-coloured shoulder underneath bridge asphalt.
