@@ -323,6 +323,8 @@
     .locationChoice { min-height:66px; }
   }
 
+  /* Touch drag on the open game view rotates the driving camera. */
+  #gl { touch-action:none; }
   /* Mobile: Aussteigen-Schaltfläche muss trotz pointer-events:none am HUD bedienbar sein. */
   #footInteract { pointer-events:auto; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
   @media (hover:none) and (pointer:coarse) {
