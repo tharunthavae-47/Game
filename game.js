@@ -219,6 +219,8 @@
     let bestY = null, bestD2 = Infinity;
     for (const road of bridgeRoads) {
       const pts = road.pts, limit = (road.w * 0.5 + 2.2) ** 2;
+      const cum = [0]; for (let i = 0; i < pts.length - 1; i++) cum.push(cum[i] + Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]));
+      const total = cum[cum.length - 1];
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1];
         const len2 = dx * dx + dz * dz || 1;
@@ -227,7 +229,12 @@
         const d2 = (x - px) ** 2 + (z - pz) ** 2;
         if (d2 < limit && d2 < bestD2) {
           bestD2 = d2;
-          bestY = Math.max(G.groundY(px, pz) + (road.deckLift || 0) + 0.30, 2.1);
+          const along = cum[i] + Math.sqrt(len2) * t;
+          const ramp = G.clamp(Math.min(along, total - along) / (road.rampLength || 24), 0, 1);
+          const smooth = ramp * ramp * (3 - 2 * ramp);
+          const normalRoad = G.groundY(px, pz) + 0.19;
+          const highDeck = Math.max(2.1, G.groundY(px, pz) + (road.deckLift || 0) + 0.30);
+          bestY = normalRoad + (highDeck - normalRoad) * smooth;
         }
       }
     }
