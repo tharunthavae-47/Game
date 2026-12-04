@@ -871,12 +871,12 @@
       const locations = $('menuLocations');
       const settings = $('menuSettingsPanel');
       $('start').hidden = false;
+      // Sichtbarkeit nur über `hidden` steuern; Inline-display würde spätere
+      // Menüwechsel (Einstellungen, Zurück) blockieren.
+      [home, locations, settings].forEach((panel) => panel.style.removeProperty('display'));
       settings.hidden = true;
-      settings.style.display = 'none';
       home.hidden = goToLocations;
-      home.style.display = goToLocations ? 'none' : 'flex';
       locations.hidden = !goToLocations;
-      locations.style.display = goToLocations ? 'flex' : 'none';
       if (goToLocations) {
         // Sicherstellen, dass der Startpunkt-Dialog sichtbar und bedienbar ist.
         locations.setAttribute('aria-live', 'polite');
