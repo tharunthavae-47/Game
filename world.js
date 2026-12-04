@@ -273,7 +273,7 @@
         gv(b, p[0], p[1], yOff, uvs, col); gv(b, p[0] + Math.cos(a1) * r, p[1] + Math.sin(a1) * r, yOff, uvs, col); gv(b, p[0] + Math.cos(a0) * r, p[1] + Math.sin(a0) * r, yOff, uvs, col);
       }
     }
-    function lineRange(pts, cum, d0, d1, off, w, col) {
+    function lineRange(pts, cum, d0, d1, off, w, col, yLift = 0) {
       let i = 0;
       const P = (d) => { while (i < pts.length - 2 && cum[i + 1] < d) i++; const a = pts[i], b = pts[i + 1], sl = cum[i + 1] - cum[i] || 1, t = (d - cum[i]) / sl; const tx = (b[0] - a[0]) / sl, tz = (b[1] - a[1]) / sl; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, tx, tz]; };
       for (let s = d0; s < d1 - 0.01; s += 2.5) {
@@ -281,21 +281,21 @@
         const q = (p, o) => [p[0] - p[3] * o, p[1] + p[2] * o];
         const a1 = q(A, off - w / 2), a2 = q(A, off + w / 2), b1 = q(B, off - w / 2), b2 = q(B, off + w / 2);
         const bk = RB.at('mark|' + ck(A[0], A[1]));
-        gv(bk, a1[0], a1[1], 0.16, 0, col); gv(bk, a2[0], a2[1], 0.16, 0, col); gv(bk, b2[0], b2[1], 0.16, 0, col);
-        gv(bk, a1[0], a1[1], 0.16, 0, col); gv(bk, b2[0], b2[1], 0.16, 0, col); gv(bk, b1[0], b1[1], 0.16, 0, col);
+        gv(bk, a1[0], a1[1], 0.16 + yLift, 0, col); gv(bk, a2[0], a2[1], 0.16 + yLift, 0, col); gv(bk, b2[0], b2[1], 0.16 + yLift, 0, col);
+        gv(bk, a1[0], a1[1], 0.16 + yLift, 0, col); gv(bk, b2[0], b2[1], 0.16 + yLift, 0, col); gv(bk, b1[0], b1[1], 0.16 + yLift, 0, col);
       }
     }
     const WL = [0.92, 0.92, 0.9], YL = [0.95, 0.72, 0.05];
-    function markings(pts, type, w, seed) {
+    function markings(pts, type, w, seed, yLift = 0) {
       const cum = [0]; for (let i = 0; i < pts.length - 1; i++) cum.push(cum[i] + Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]));
       const total = cum[cum.length - 1], trim = 9; if (total < 2 * trim + 4) return;
-      const dashed = (off) => { for (let d = trim; d < total - trim; d += 9) lineRange(pts, cum, d, Math.min(d + 3, total - trim), off, 0.15, WL); };
-      if (type === 0) { lineRange(pts, cum, trim, total - trim, -0.14, 0.12, WL); lineRange(pts, cum, trim, total - trim, 0.14, 0.12, WL); dashed(-3); dashed(3); }
+      const dashed = (off) => { for (let d = trim; d < total - trim; d += 9) lineRange(pts, cum, d, Math.min(d + 3, total - trim), off, 0.15, WL, yLift); };
+      if (type === 0) { lineRange(pts, cum, trim, total - trim, -0.14, 0.12, WL, yLift); lineRange(pts, cum, trim, total - trim, 0.14, 0.12, WL, yLift); dashed(-3); dashed(3); }
       else dashed(0);
-      if (type <= 2) { lineRange(pts, cum, trim, total - trim, -(w / 2 - 0.42), 0.17, WL); lineRange(pts, cum, trim, total - trim, w / 2 - 0.42, 0.17, WL); }
+      if (type <= 2) { lineRange(pts, cum, trim, total - trim, -(w / 2 - 0.42), 0.17, WL, yLift); lineRange(pts, cum, trim, total - trim, w / 2 - 0.42, 0.17, WL, yLift); }
       if (total > 45) for (const [k, d0] of [[1, 3.5], [2, total - 7.5]]) {
         if (G.hash(seed * 3.7 + k) > 0.45) continue;
-        for (let o = -w / 2 + 0.6; o < w / 2 - 0.5; o += 1.0) lineRange(pts, cum, d0, d0 + 4, o + 0.25, 0.5, YL);
+        for (let o = -w / 2 + 0.6; o < w / 2 - 0.5; o += 1.0) lineRange(pts, cum, d0, d0 + 4, o + 0.25, 0.5, YL, yLift);
       }
     }
 
@@ -306,19 +306,20 @@
       const type = r[0], name = r[1], flag = r[2]; if (flag === 2) return;
       const pts = ptsOf(r, 3); if (pts.length < 2) return;
       const w = ROAD_W[type];
+      const deckLift = flag === 1 ? 1.5 : 0;
       // Finer road sampling keeps each road segment close to the terrain triangles,
       // especially on steep slopes where long quads can cut through the ground.
       const sp = subdiv(pts, 2.5);
       const old = Math.hypot(pts[0][0] - OT[0], pts[0][1] - OT[1]) < 330;
       // Keep the shoulder narrow: a very wide second ribbon looks like a raised,
       // separate floor on hills. Both layers follow the same sampled terrain.
-      if (type <= 4) { ribbon('side', sp, w + 2, 0.12, 0.28); disc('side', sp[0], (w + 2) / 2, 0.12, 0.28); disc('side', sp[sp.length - 1], (w + 2) / 2, 0.12, 0.28); }
+      if (type <= 4) { ribbon('side', sp, w + 2, 0.12 + deckLift, 0.28); disc('side', sp[0], (w + 2) / 2, 0.12 + deckLift, 0.28); disc('side', sp[sp.length - 1], (w + 2) / 2, 0.12 + deckLift, 0.28); }
       const surf = type === 7 ? 'wood' : type === 6 || (old && type >= 3) ? 'cobble' : 'asph';
       const asphaltTone = 0.76 + G.hash(ri) * 0.08; const tint = surf === 'asph' ? [asphaltTone, asphaltTone, asphaltTone * 1.02] : WHITE;
       const sw = type === 7 ? 4.2 : w;
-      ribbon(surf, sp, sw, 0.19, surf === 'cobble' ? 0.35 : 0.14, tint);
-      if (type !== 7) { disc(surf, sp[0], sw / 2, 0.19, surf === 'cobble' ? 0.35 : 0.14, tint); disc(surf, sp[sp.length - 1], sw / 2, 0.19, surf === 'cobble' ? 0.35 : 0.14, tint); }
-      if (type <= 2 && !old) markings(sp, type, w, ri);
+      ribbon(surf, sp, sw, 0.19 + deckLift, surf === 'cobble' ? 0.35 : 0.14, tint);
+      if (type !== 7) { disc(surf, sp[0], sw / 2, 0.19 + deckLift, surf === 'cobble' ? 0.35 : 0.14, tint); disc(surf, sp[sp.length - 1], sw / 2, 0.19 + deckLift, 0.19 + deckLift, surf === 'cobble' ? 0.35 : 0.14, tint); }
+      if (type <= 2 && !old) markings(sp, type, w, ri, deckLift);
       const road = { type, name, w, pts, idx: roads.length, bridge: flag === 1 };
       roads.push(road);
       if (type <= 4) for (const [p, start] of [[pts[0], true], [pts[pts.length - 1], false]]) { const k = gk(p); if (!graph.has(k)) graph.set(k, []); graph.get(k).push({ road: road.idx, start }); }
@@ -326,15 +327,15 @@
         const a = pts[i], b = pts[i + 1], key = Math.floor((a[0] + b[0]) / 2 / SC) + ',' + Math.floor((a[1] + b[1]) / 2 / SC);
         if (!segs.has(key)) segs.set(key, []); segs.get(key).push([a[0], a[1], b[0], b[1], name]);
       }
-      if (type === 7) kapell(sp);
+      if (type === 7) kapell(sp, deckLift);
     });
     out.graph = graph; out.gk = gk; out.segs = segs; out.SC = SC;
 
-    function kapell(sp) {
+    function kapell(sp, deckLift = 0) {
       const roofC = hexRGB(0x7d3b2a), woodC = hexRGB(0x5a3a22);
       for (let i = 0; i < sp.length - 1; i++) {
         const a = sp[i], b = sp[i + 1]; let tx = b[0] - a[0], tz = b[1] - a[1]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
-        const nx = -tz, nz = tx, ya = G.groundY(a[0], a[1]) + 0.13, yb = G.groundY(b[0], b[1]) + 0.13;
+        const nx = -tz, nz = tx, ya = G.groundY(a[0], a[1]) + 0.13 + deckLift, yb = G.groundY(b[0], b[1]) + 0.13 + deckLift;
         const bk = KB.at('roof|' + ck(a[0], a[1]));
         for (const s of [-1, 1]) {
           const e0 = [a[0] + nx * 2.5 * s, ya + 2.9, a[1] + nz * 2.5 * s], e1 = [b[0] + nx * 2.5 * s, yb + 2.9, b[1] + nz * 2.5 * s];
