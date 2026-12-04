@@ -318,7 +318,7 @@
       const asphaltTone = 0.76 + G.hash(ri) * 0.08; const tint = surf === 'asph' ? [asphaltTone, asphaltTone, asphaltTone * 1.02] : WHITE;
       const sw = type === 7 ? 4.2 : w;
       ribbon(surf, sp, sw, 0.19 + deckLift, surf === 'cobble' ? 0.35 : 0.14, tint);
-      if (type !== 7) { disc(surf, sp[0], sw / 2, 0.19 + deckLift, surf === 'cobble' ? 0.35 : 0.14, tint); disc(surf, sp[sp.length - 1], sw / 2, 0.19 + deckLift, 0.19 + deckLift, surf === 'cobble' ? 0.35 : 0.14, tint); }
+      if (type !== 7) { disc(surf, sp[0], sw / 2, 0.19 + deckLift, surf === 'cobble' ? 0.35 : 0.14, tint); disc(surf, sp[sp.length - 1], sw / 2, 0.19 + deckLift, surf === 'cobble' ? 0.35 : 0.14, tint); }
       if (type <= 2 && !old) markings(sp, type, w, ri, deckLift);
       const road = { type, name, w, pts, idx: roads.length, bridge: flag === 1 };
       roads.push(road);
