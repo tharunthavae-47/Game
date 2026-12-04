@@ -497,6 +497,24 @@
   }
 
   let camMode = 0, camYaw = 0;
+  // Mobile camera orbit: drag with the right thumb to look around while driving.
+  let camLookYaw = 0, camLookPitch = 0, camDragPointer = null, camDragX = 0, camDragY = 0;
+  const gameCanvas = $('gl');
+  gameCanvas.addEventListener('pointerdown', (e) => {
+    if (!running || onFoot || e.pointerType !== 'touch' || e.clientX < innerWidth * 0.42) return;
+    camDragPointer = e.pointerId; camDragX = e.clientX; camDragY = e.clientY;
+    try { gameCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  gameCanvas.addEventListener('pointermove', (e) => {
+    if (camDragPointer !== e.pointerId) return;
+    const dx = e.clientX - camDragX, dy = e.clientY - camDragY;
+    camDragX = e.clientX; camDragY = e.clientY;
+    camLookYaw = G.clamp(camLookYaw - dx * 0.008, -Math.PI * 0.92, Math.PI * 0.92);
+    camLookPitch = G.clamp(camLookPitch + dy * 0.006, -0.32, 0.42);
+  });
+  const endCameraDrag = (e) => { if (camDragPointer === e.pointerId) camDragPointer = null; };
+  gameCanvas.addEventListener('pointerup', endCameraDrag);
+  gameCanvas.addEventListener('pointercancel', endCameraDrag);
   const cameraModeNames = ['Verfolgerkamera', 'Cockpitkamera', 'Weite Verfolgerkamera'];
   function cycleCamera() {
     camMode = (camMode + 1) % cameraModeNames.length;
@@ -533,14 +551,14 @@
       pc.root.localToWorld(look.set(30, eye[1] - 0.6, eye[2])); camera.lookAt(look);
     } else {
       let d = (camMode === 0 ? 6.4 + S.L * 0.1 : 11) + (S.camD || 0), hgt = (camMode === 0 ? 2.0 : 4.2) + (S.camH || 0);
-      const diff = Math.atan2(Math.sin(P.h - camYaw), Math.cos(P.h - camYaw));
+      const cameraHeading = P.h + camLookYaw;\n      const diff = Math.atan2(Math.sin(cameraHeading - camYaw), Math.cos(cameraHeading - camYaw));
       camYaw += diff * Math.min(1, dt * 3.5);
       let tx = P.x - Math.cos(camYaw) * d, tz = P.z - Math.sin(camYaw) * d;
       for (let s = 1; s <= 12; s++) { const f = s / 12, x = P.x + (tx - P.x) * f, z = P.z + (tz - P.z) * f; if (G.camBlock(x, z)) { const f2 = Math.max(0.25, (s - 1.5) / 12); tx = P.x + (tx - P.x) * f2 / f; tz = P.z + (tz - P.z) * f2 / f; break; } }
-      const ty = Math.max(P.y + hgt, G.groundY(tx, tz) + 1.0);
+      const ty = Math.max(P.y + hgt + camLookPitch * 5, G.groundY(tx, tz) + 1.0);
       camPos.set(tx, ty, tz);
       camera.position.lerp(camPos, 1 - Math.exp(-dt * 10));
-      look.set(P.x + Math.cos(P.h) * 2.5, P.y + 1.1, P.z + Math.sin(P.h) * 2.5);
+      look.set(P.x + Math.cos(P.h + camLookYaw) * 2.5, P.y + 1.1 - camLookPitch * 3, P.z + Math.sin(P.h + camLookYaw) * 2.5);
       camera.lookAt(look);
     }
     if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake * 0.4; camera.position.y += (Math.random() - 0.5) * shake * 0.3; shake = Math.max(0, shake - dt * 2.5); }
