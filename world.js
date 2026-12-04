@@ -83,46 +83,6 @@
         if (roadPixels[1][i * 4 + 3] > 0) render[i] = Math.min(render[i], base - 0.25);
         if (roadPixels[2][i * 4 + 3] > 0) render[i] = Math.min(render[i], base - 0.45);
       }
-      // Löwenstrasse has a particularly steep hillside beside the carriageway.
-      // Follow the actual road profile and blend the hillside into it over 30 m.
-      const lowenRoads = D.roads.filter((road) => D.names[road[1]] === 'Löwenstrasse' && road[2] !== 2 && road[2] !== 1 && road.length >= 7);
-      if (lowenRoads.length) {
-        const segments = [];
-        for (const road of lowenRoads) {
-          const points = [];
-          for (let k = 3; k + 1 < road.length; k += 2) points.push([road[k], road[k + 1]]);
-          for (let p = 0; p < points.length - 1; p++) {
-            const a = points[p], b = points[p + 1];
-            segments.push({ a, b, ya: G.groundY(a[0], a[1]), yb: G.groundY(b[0], b[1]) });
-          }
-        }
-        const halfRoad = (ROAD_W[0] || 12) * 0.5 + 1;
-        const blendWidth = 30;
-        for (let j = 0; j < NE.nz; j++) for (let i = 0; i < NE.nx; i++) {
-          const x = NE.x0 + i * NE.step, z = NE.z0 + j * NE.step;
-          const k = j * NE.nx + i;
-          if (d[k * 4 + 3] > 110) continue;
-          let nearest = Infinity, roadHeight = 0;
-          for (const seg of segments) {
-            const dx = seg.b[0] - seg.a[0], dz = seg.b[1] - seg.a[1];
-            const len2 = dx * dx + dz * dz || 1;
-            const t = G.clamp(((x - seg.a[0]) * dx + (z - seg.a[1]) * dz) / len2, 0, 1);
-            const px = seg.a[0] + dx * t, pz = seg.a[1] + dz * t;
-            const dist = Math.hypot(x - px, z - pz);
-            if (dist < nearest) {
-              nearest = dist;
-              roadHeight = G.lerp(seg.ya, seg.yb, t);
-            }
-          }
-          if (nearest <= halfRoad + blendWidth) {
-            const t = G.clamp((nearest - halfRoad) / blendWidth, 0, 1);
-            const smooth = t * t * (3 - 2 * t);
-            const target = roadHeight - 0.25;
-            const blended = target + (land[k] - target) * smooth;
-            render[k] = Math.min(render[k], blended);
-          }
-        }
-      }
       NE.land = land; NE.render = render;
     }
 
@@ -203,12 +163,24 @@
     {
       const F = G.far, nx = F.nx, nz = F.nz, pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3);
       const hAt = (i, j) => F.h[G.clamp(j, 0, nz - 1) * nx + G.clamp(i, 0, nx - 1)];
+      // The far mesh's 120 m triangles interpolate linearly, so inside the near area they
+      // cut through hollows and slopes of the detailed terrain and cover roads. Each far
+      // vertex takes the lowest near height across all triangles touching it, which keeps
+      // every far triangle strictly beneath the detailed terrain.
+      const nearMinBelow = (x, z) => {
+        const r = F.step + NE.step;
+        const i0 = Math.max(0, Math.floor((x - r - NE.x0) / NE.step)), i1 = Math.min(NE.nx - 1, Math.ceil((x + r - NE.x0) / NE.step));
+        const j0 = Math.max(0, Math.floor((z - r - NE.z0) / NE.step)), j1 = Math.min(NE.nz - 1, Math.ceil((z + r - NE.z0) / NE.step));
+        let m = Infinity;
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) m = Math.min(m, NE.render[j * NE.nx + i]);
+        return m;
+      };
       const cMeadow = new T.Color(0x5d6b34), cMeadow2 = new T.Color(0x7a7a44), cForest = new T.Color(0x24341b), cRock = new T.Color(0x77716a), cSnow = new T.Color(0xeef2f6), tmp = new T.Color();
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
         const k = j * nx + i, x = F.x0 + i * F.step, z = F.z0 + j * F.step;
         let h = F.h[k];
         const slope = Math.hypot(hAt(i + 1, j) - hAt(i - 1, j), hAt(i, j + 1) - hAt(i, j - 1)) / (2 * F.step);
-        if (G.inNear(x, z, 30)) h = G.renderY(x, z) - 1.5;
+        if (G.inNear(x, z, 30)) h = nearMinBelow(x, z) - 1.5;
         else if (h < 0.8) h = -6;
         pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z;
         const fn = G.fbm(x * 0.0009, z * 0.0009);
