@@ -181,7 +181,19 @@
     backdrop-filter:blur(24px) saturate(135%); -webkit-backdrop-filter:blur(24px) saturate(135%);
   }
   .startCard>.stripe { height:3px; box-shadow:0 0 18px rgba(111,182,255,.38); }
-  .menuBrand { padding:4px 0 2px; }
+  .menuBrand { padding:8px 0 5px; position:relative; }
+  .menuBrand h1 { font-size:clamp(76px,10vw,104px); letter-spacing:-.105em; margin:18px 0 14px; background:linear-gradient(180deg,#fff 8%,#d9eaff 58%,#8fc9ff 100%); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 12px 24px rgba(0,0,0,.28)); }
+  .menuBrand h1 span { color:#79bdff; -webkit-text-fill-color:#79bdff; text-shadow:0 0 30px rgba(75,160,245,.42); }
+  .menuBrand .lead { font-size:11px; letter-spacing:.24em; }
+  .menuRegion { display:flex; align-items:center; gap:9px; margin-top:20px; color:#91a9c2; font:600 9px 'Geist Mono',monospace; letter-spacing:.16em; }
+  .menuRegion i { width:3px; height:3px; border-radius:50%; background:#79bdff; box-shadow:0 0 8px #79bdff; }
+  .regionDot { width:6px; height:6px; border-radius:50%; background:#72d6a0; box-shadow:0 0 10px rgba(114,214,160,.8); }
+  .startCard { width:min(470px,100%); padding:clamp(26px,3.8vw,42px); gap:25px; border-color:rgba(151,202,255,.3); background:linear-gradient(145deg,rgba(7,16,29,.94),rgba(4,9,17,.9)); box-shadow:0 38px 110px rgba(0,0,0,.64),inset 0 1px rgba(255,255,255,.1),0 0 70px rgba(39,132,218,.08); }
+  .menuPrimary { min-height:58px; font-size:12px; letter-spacing:.17em; }
+  .menuSecondary { min-height:52px; letter-spacing:.15em; }
+  .menuTag { padding-top:10px; border-top:1px solid rgba(255,255,255,.08); }
+  @media(max-width:640px) { .menuBrand h1 { font-size:68px; } .menuRegion { margin-top:14px; font-size:8px; } .startCard { gap:19px; } }
+
   .menuBrand .eyebrow { display:inline-flex; align-items:center; gap:9px; color:#a9d6ff; font-size:10px; letter-spacing:.23em; }
   .menuBrand .eyebrow:before { content:""; width:22px; height:1px; background:#78bdff; box-shadow:0 0 9px #78bdff; }
   .menuBrand h1 { font-size:clamp(66px,9vw,88px); letter-spacing:-.09em; font-weight:800; line-height:.88; margin:15px 0 13px; text-shadow:0 8px 32px rgba(0,0,0,.35); }
@@ -309,7 +321,12 @@
   <div class="startBackdrop" aria-hidden="true"></div>
   <div class="panel startCard">
     <div class="stripe" aria-hidden="true"></div>
-    <div class="menuBrand"><span class="eyebrow">OPEN WORLD · SWITZERLAND</span><h1>DRIVE<span>47</span></h1><p class="lead">Deine Strasse. Deine Freiheit.</p></div>
+    <div class="menuBrand">
+      <span class="eyebrow">OPEN WORLD · SWITZERLAND</span>
+      <h1>DRIVE<span>47</span></h1>
+      <p class="lead">Deine Strasse. Deine Freiheit.</p>
+      <div class="menuRegion"><span class="regionDot"></span> LUZERN <i></i> LITTAU <i></i> EMMEN</div>
+    </div>
     <div id="menuHome" class="menuScreen">
       <button id="menuPlay" class="menuPrimary" type="button">SPIEL STARTEN <span>›</span></button>
       <button id="menuGarage" class="menuSecondary" type="button">GARAGE <span>↗</span></button>
