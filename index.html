@@ -400,6 +400,72 @@
     #status { min-height:10px; font-size:8px; }
   }
 
+  /* Dedicated phone layout: portrait card and a two-column landscape launch screen. */
+  @media (hover:none) and (pointer:coarse) {
+    #start {
+      align-items:center; justify-content:center;
+      padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+      background:radial-gradient(ellipse at 50% 15%,rgba(32,111,184,.24),transparent 55%),linear-gradient(145deg,rgba(2,8,16,.94),rgba(4,13,24,.86));
+    }
+    .startBackdrop:before {
+      background:radial-gradient(circle at 50% 30%,rgba(65,151,224,.16),transparent 48%),
+        linear-gradient(rgba(140,190,235,.055) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(140,190,235,.055) 1px,transparent 1px);
+      background-size:auto,34px 34px,34px 34px;
+      mask-image:linear-gradient(#000,transparent 92%);
+    }
+    .startCard {
+      width:min(520px,100%); max-height:96dvh; padding:clamp(17px,4vw,26px);
+      gap:clamp(11px,2.2vh,17px); border-radius:21px;
+      border-color:rgba(137,199,255,.34);
+      background:linear-gradient(155deg,rgba(8,22,39,.96),rgba(3,10,19,.96));
+      box-shadow:0 24px 75px rgba(0,0,0,.62),inset 0 1px rgba(255,255,255,.12),0 0 50px rgba(36,132,220,.13);
+    }
+    .startCard > .stripe { margin:-2px 0 2px; }
+    .menuBrand { text-align:center; }
+    .menuBrand .eyebrow { justify-content:center; font-size:8px; letter-spacing:.22em; }
+    .menuBrand h1 { font-size:clamp(62px,15vw,82px); margin:11px 0 7px; line-height:.8; }
+    .menuBrand .lead { font-size:9px; letter-spacing:.2em; }
+    .menuRegion { justify-content:center; margin-top:13px; padding-top:10px; font-size:8px; }
+    .menuScreen { gap:9px; }
+    .menuScreen h2 { font-size:22px; }
+    .menuPrimary,.menuSecondary,#go { min-height:51px; border-radius:13px; font-size:10px; }
+    .menuPrimary { box-shadow:0 8px 25px rgba(35,126,218,.3),inset 0 1px rgba(255,255,255,.9); }
+    .menuSecondary { background:linear-gradient(100deg,rgba(76,130,184,.18),rgba(255,255,255,.035)); }
+    .locationChoice { min-height:63px; padding:11px 43px 11px 13px; border-radius:12px; }
+    .locationChoice span { font-size:12px; }
+    .locationChoice small { font-size:9px; }
+    .menuTag { text-align:center; padding-top:9px; font-size:7px; }
+    .credit { text-align:center; font-size:7px; }
+    #status { text-align:center; font-size:9px; }
+  }
+  @media (hover:none) and (pointer:coarse) and (orientation:landscape) and (max-height:600px) {
+    #start { justify-content:center; padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left)); }
+    .startCard {
+      width:min(820px,96vw); max-height:96dvh; padding:12px 20px;
+      display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+      grid-template-rows:auto 1fr auto auto; column-gap:clamp(18px,4vw,42px); row-gap:6px;
+      align-items:center; border-radius:18px;
+    }
+    .startCard > .stripe { grid-column:1/-1; width:100%; }
+    .menuBrand { grid-column:1; grid-row:2; text-align:left; align-self:center; }
+    .menuBrand .eyebrow { justify-content:flex-start; font-size:7px; }
+    .menuBrand h1 { font-size:clamp(55px,9vw,82px); margin:12px 0 8px; }
+    .menuBrand .lead { font-size:8px; }
+    .menuRegion { justify-content:flex-start; margin-top:12px; padding-top:9px; font-size:7px; }
+    #menuHome,#menuLocations,#menuSettingsPanel { grid-column:2; grid-row:2; align-self:center; gap:7px; }
+    .menuScreen h2 { font-size:18px; margin:0 0 3px; }
+    .menuPrimary,.menuSecondary,#go { min-height:39px; font-size:9px; padding-left:12px; padding-right:12px; }
+    .menuPrimary span { font-size:21px; }
+    .locationChoice { min-height:43px; padding:6px 35px 6px 10px; gap:1px; }
+    .locationChoice span { font-size:10px; }
+    .locationChoice small { font-size:7px; }
+    .menuBack { min-height:18px; }
+    #status { grid-column:1; grid-row:3; text-align:left; min-height:10px; font-size:7px; }
+    .menuTag { grid-column:2; grid-row:3; text-align:right; padding-top:5px; font-size:6px; }
+    .credit { grid-column:1/-1; grid-row:4; text-align:center; font-size:6px; }
+  }
+
   /* Touch drag on the open game view rotates the driving camera. */
   #gl { touch-action:none; }
   /* Mobile: Aussteigen-Schaltfläche muss trotz pointer-events:none am HUD bedienbar sein. */
