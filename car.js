@@ -240,7 +240,7 @@
   const MAT = {};
   function mats() {
     if (MAT.glass) return MAT;
-    MAT.glass = new T.MeshPhysicalMaterial({ color: 0x06090c, metalness: 0.1, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.6, side: T.DoubleSide });
+    MAT.glass = new T.MeshPhysicalMaterial({ color: 0x101a25, metalness: 0.06, roughness: 0.075, clearcoat: 1, clearcoatRoughness: 0.012, envMapIntensity: 2.0, side: T.DoubleSide });
     MAT.black = new T.MeshStandardMaterial({ color: 0x0c0d0f, roughness: 0.55, metalness: 0.2 });
     MAT.gloss = new T.MeshPhysicalMaterial({ color: 0x050506, roughness: 0.15, metalness: 0.4, clearcoat: 1 });
     MAT.chrome = new T.MeshStandardMaterial({ color: 0xe8eaee, roughness: 0.08, metalness: 1, envMapIntensity: 1.4 });
@@ -289,10 +289,32 @@
     return (MAT.camoTex = t);
   }
 
+  function paintBumpTexture() {
+    if (MAT.paintBump) return MAT.paintBump;
+    const N = 256, c = G.canvas(N, N), x = c.getContext('2d'), img = x.createImageData(N, N);
+    let seed = 4711;
+    for (let i = 0; i < N * N; i++) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const grain = 126 + ((seed >>> 24) - 128) * 0.42;
+      const p = i * 4, v = G.clamp(grain, 0, 255);
+      img.data[p] = img.data[p + 1] = img.data[p + 2] = v; img.data[p + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+    const tex = new T.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(3, 3);
+    tex.generateMipmaps = true; tex.minFilter = T.LinearMipmapLinearFilter;
+    tex.magFilter = T.LinearFilter; tex.anisotropy = 8;
+    return (MAT.paintBump = tex);
+  }
   G.paintMat = (hex, kind) => {
     if (kind === 'camo') return new T.MeshStandardMaterial({ map: camoTexture(), roughness: 0.84, metalness: 0.04, side: T.DoubleSide });
     if (kind === 'matte') return new T.MeshStandardMaterial({ color: hex, roughness: 0.78, metalness: 0.08, side: T.DoubleSide });
-    return new T.MeshPhysicalMaterial({ color: hex, metalness: 0.65, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.95, side: T.DoubleSide });
+    return new T.MeshPhysicalMaterial({
+      color: hex, metalness: 0.72, roughness: 0.23,
+      bumpMap: paintBumpTexture(), bumpScale: 0.014,
+      clearcoat: 1, clearcoatRoughness: 0.018,
+      envMapIntensity: 1.35, side: T.DoubleSide
+    });
   };
   G.specPaint = (S, i) => G.paintMat(S.colors[i][1], S.colors[i][2]);
 
