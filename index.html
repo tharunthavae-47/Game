@@ -323,6 +323,11 @@
     .locationChoice { min-height:66px; }
   }
 
+  /* Mobile: Aussteigen-Schaltfläche muss trotz pointer-events:none am HUD bedienbar sein. */
+  #footInteract { pointer-events:auto; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  @media (hover:none) and (pointer:coarse) {
+    #hud #footInteract { display:block; pointer-events:auto; z-index:30; }
+  }
 </style>
 <script src="./data.js"></script>
 <script src="./dem.js"></script>
