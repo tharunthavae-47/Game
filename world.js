@@ -202,10 +202,10 @@
       const normals = G.tex('waternormals.jpg', false);
       const water = new Water(new T.PlaneGeometry(70000, 70000), {
         textureWidth: 1024, textureHeight: 1024, waterNormals: normals, sunDirection: new T.Vector3(0, 1, 0),
-        sunColor: 0xffe7c4, waterColor: 0x0d3442, distortionScale: 1.6, fog: true,
+        sunColor: 0xffe7c4, waterColor: 0x123f50, distortionScale: 2.35, fog: true,
       });
       water.rotation.x = -Math.PI / 2; water.position.y = 0;
-      water.material.uniforms.size.value = 2.2;
+      water.material.uniforms.size.value = 1.65;
       world.add(water); out.water = water;
     }
 
@@ -348,6 +348,23 @@
             const pw = 0.12, cx = p[0], cz = p[2];
             const quad = (x0, z0, x1, z1) => { for (const v of [[x0, ya, z0], [x1, ya, z1], [x1, ya + 2.95, z1], [x0, ya, z0], [x1, ya + 2.95, z1], [x0, ya + 2.95, z0]]) V(rb, v[0], v[1], v[2], nx * s, 0, nz * s, 0, 0, woodC); };
             quad(cx - tx * pw, cz - tz * pw, cx + tx * pw, cz + tz * pw);
+          }
+          // Repeated timber balusters make the bridge railing read as a crafted wooden structure.
+          if (i % 2 === 0) {
+            const postBase = ya + 0.08, postTop = ya + 1.18, half = 0.105;
+            const cx = a[0] + nx * 2.12 * s, cz = a[1] + nz * 2.12 * s;
+            const corners = [
+              [cx - tx * half - nx * half * s, cz - tz * half - nz * half * s],
+              [cx + tx * half - nx * half * s, cz + tz * half - nz * half * s],
+              [cx + tx * half + nx * half * s, cz + tz * half * s],
+              [cx - tx * half + nx * half * s, cz - tz * half + nz * half * s],
+            ];
+            const pb = KB.at('woodb|' + ck(cx, cz));
+            for (let f = 0; f < 4; f++) {
+              const p0 = corners[f], p1 = corners[(f + 1) % 4];
+              const npx = (p1[1] - p0[1]) * s, npz = (p0[0] - p1[0]) * s;
+              for (const v of [[p0[0], postBase, p0[1]], [p1[0], postBase, p1[1]], [p1[0], postTop, p1[1]], [p0[0], postBase, p0[1]], [p1[0], postTop, p1[1]], [p0[0], postTop, p0[1]]]) V(pb, v[0], v[1], v[2], npx, 0, npz, 0, 0, woodC);
+            }
           }
         }
       }
