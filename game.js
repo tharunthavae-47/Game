@@ -812,8 +812,21 @@
     $('menuLocations').hidden = true;
     $('menuSettingsPanel').hidden = true;
     $('garageModal').hidden = false; showGarageCar(carIdx);
-    if (!garageFrame) garageFrame = requestAnimationFrame(renderGarage);
+    try {
+      $('garageModal').hidden = false;
+      showGarageCar(carIdx);
+      if (!garageFrame) garageFrame = requestAnimationFrame(renderGarage);
+    } catch (error) {
+      console.error('DRIVE47 Garage-Vorschau:', error);
+      $('garageSelected').textContent = 'Fahrzeugvorschau konnte nicht geladen werden';
+      $('garageCounter').textContent = 'Bitte Fahrzeug unten auswählen';
+      $('garageModal').hidden = false;
+    }
   }
+  // Menüaktionen direkt nach Definition der Garage registrieren, damit ein späterer
+  // Fehler beim Laden anderer Spielsysteme die Startmenü-Buttons nicht deaktiviert.
+  $('menuPlay').addEventListener('click', () => openGarage('select'));
+  $('menuGarage').addEventListener('click', () => openGarage('browse'));
   function stepGarage(direction) { showGarageCar((garageChoiceIdx + direction + G.CARS.length) % G.CARS.length); }
   $('garagePrev').addEventListener('click', () => stepGarage(-1));
   $('garageNext').addEventListener('click', () => stepGarage(1));
@@ -923,8 +936,6 @@
       $('go').textContent = 'IN ' + (selectedStart === 'luzern' ? 'LUZERN' : selectedStart === 'littau' ? 'LITTAU' : 'EMMEN') + ' STARTEN';
     });
   });
-  $('menuPlay').addEventListener('click', () => openGarage('select'));
-  $('menuGarage').addEventListener('click', () => openGarage('browse'));
   $('menuSettings').addEventListener('click', () => { $('menuHome').hidden = true; $('menuSettingsPanel').hidden = false; });
   $('locationBack').addEventListener('click', () => { $('menuLocations').hidden = true; $('menuHome').hidden = false; });
   $('settingsBack').addEventListener('click', () => { $('menuSettingsPanel').hidden = true; $('menuHome').hidden = false; });
