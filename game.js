@@ -69,6 +69,7 @@
   let ti = 0;
   const sunDir = new T.Vector3(), lightDir = new T.Vector3();
   let W = null;
+  let bridgeRoads = [];
   const spots = [];
   function applyTime() {
     const t = TIMES[ti];
@@ -211,6 +212,29 @@
   addEventListener('blur', releaseAllTouchKeys);
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAllTouchKeys(); });
 
+  // Returns the actual asphalt height when the vehicle is over a raised bridge deck.
+  // The same height profile is used for rendering and vehicle suspension, so the car cannot
+  // sink to the lake bed while its wheels are visually underneath the bridge.
+  function bridgeSurfaceAt(x, z) {
+    let bestY = null, bestD2 = Infinity;
+    for (const road of bridgeRoads) {
+      const pts = road.pts, limit = (road.w * 0.5 + 2.2) ** 2;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1];
+        const len2 = dx * dx + dz * dz || 1;
+        const t = G.clamp(((x - a[0]) * dx + (z - a[1]) * dz) / len2, 0, 1);
+        const px = a[0] + dx * t, pz = a[1] + dz * t;
+        const d2 = (x - px) ** 2 + (z - pz) ** 2;
+        if (d2 < limit && d2 < bestD2) {
+          bestD2 = d2;
+          bestY = Math.max(G.groundY(px, pz) + (road.deckLift || 0) + 0.30, 2.1);
+        }
+      }
+    }
+    return bestY;
+  }
+  function roadGroundY(x, z) { const deck = bridgeSurfaceAt(x, z); return deck == null ? G.groundY(x, z) : deck; }
+
   function free(x, z, h) {
     const S = pc.spec, c = Math.cos(h), s = Math.sin(h), hl = S.L * 0.47, hw = S.W * 0.44;
     for (const [a, b] of [[hl, hw], [hl, -hw], [-hl, hw], [-hl, -hw], [hl, 0], [0, hw], [0, -hw], [-hl, 0]]) if (G.cell(x + c * a - s * b, z + s * a + c * b) === 0) return false;
@@ -340,9 +364,9 @@
     else if (free(nx, P.z, P.h)) { P.x = nx; P.vz *= -0.2; P.vx *= 0.75; if (sp > 7) impact(sp * 0.5); }
     else if (free(P.x, nz, P.h)) { P.z = nz; P.vx *= -0.2; P.vz *= 0.75; if (sp > 7) impact(sp * 0.5); }
     else { if (sp > 4) impact(sp); P.vx *= -0.3; P.vz *= -0.3; if (!free(P.x, P.z, P.h)) P.h -= yaw * dt; }
-    const gy = G.groundY(P.x, P.z) + 0.13;
-    const hf = G.groundY(P.x + fx * 1.4, P.z + fz * 1.4), hr = G.groundY(P.x - fx * 1.4, P.z - fz * 1.4);
-    const hR = G.groundY(P.x + rx * 0.8, P.z + rz * 0.8), hL = G.groundY(P.x - rx * 0.8, P.z - rz * 0.8);
+    const gy = roadGroundY(P.x, P.z) + 0.13;
+    const hf = roadGroundY(P.x + fx * 1.4, P.z + fz * 1.4), hr = roadGroundY(P.x - fx * 1.4, P.z - fz * 1.4);
+    const hR = roadGroundY(P.x + rx * 0.8, P.z + rz * 0.8), hL = roadGroundY(P.x - rx * 0.8, P.z - rz * 0.8);
     const lerp = Math.min(1, dt * 12);
     P.y += (Math.max(gy, (hf + hr) / 2 + 0.13) - P.y) * lerp;
     P.pitch += (Math.atan2(hf - hr, 2.8) - P.pitch) * lerp;
@@ -361,7 +385,7 @@
       // Einzelrad-Aufhängung: jedes Rad folgt Unebenheiten mit begrenztem Federweg.
       const wx = P.x + Math.cos(P.h) * w.pivot.position.x - Math.sin(P.h) * w.pivot.position.z;
       const wz = P.z + Math.sin(P.h) * w.pivot.position.x + Math.cos(P.h) * w.pivot.position.z;
-      const roadDelta = G.clamp(G.groundY(wx, wz) - G.groundY(P.x, P.z), -0.16, 0.16);
+      const roadDelta = G.clamp(roadGroundY(wx, wz) - roadGroundY(P.x, P.z), -0.16, 0.16);
       const targetSuspension = S.R + roadDelta;
       w.suspensionY = (w.suspensionY ?? S.R) + (targetSuspension - (w.suspensionY ?? S.R)) * Math.min(1, dt * 10);
       w.pivot.position.y = w.suspensionY;
@@ -373,7 +397,7 @@
     let best = null, bd = 1e18;
     for (const r of W.roads) { if (r.type > 4) continue; for (let i = 0; i < r.pts.length - 1; i++) { const p = r.pts[i], d = (p[0] - P.x) ** 2 + (p[1] - P.z) ** 2; if (d < bd) { bd = d; best = [p, r.pts[i + 1]]; } } }
     if (!best) return;
-    P.x = best[0][0]; P.z = best[0][1]; P.h = Math.atan2(best[1][1] - best[0][1], best[1][0] - best[0][0]); P.vx = P.vz = 0; P.y = G.groundY(P.x, P.z) + 0.13;
+    P.x = best[0][0]; P.z = best[0][1]; P.h = Math.atan2(best[1][1] - best[0][1], best[1][0] - best[0][0]); P.vx = P.vz = 0; P.y = roadGroundY(P.x, P.z) + 0.13;
     camYaw = P.h; toast('Zurück auf der Strasse');
   }
 
@@ -745,7 +769,7 @@
   status('Baue Luzern aus OpenStreetMap- und Höhendaten …');
   setTimeout(() => {
     try {
-      W = G.buildWorld(scene, renderer);
+      W = G.buildWorld(scene, renderer); bridgeRoads = W.roads.filter((road) => road.bridge);
     } catch (e) { console.error(e); status('Fehler beim Aufbau: ' + e.message); return; }
     P.x = W.spawn.x; P.z = W.spawn.z; P.h = W.spawn.h; P.y = G.groundY(P.x, P.z) + 0.13; camYaw = P.h;
     makePlayer(); buildTraffic(); applyQuality(); applyTime(); buildStartUI();
