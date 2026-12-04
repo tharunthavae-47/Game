@@ -466,6 +466,15 @@
     .credit { grid-column:1/-1; grid-row:4; text-align:center; font-size:6px; }
   }
 
+  /* Keep the start menu above the WebGL canvas and make every touch target clickable. */
+  canvas#gl { z-index:0; }
+  #start { z-index:40; pointer-events:auto; }
+  #start .startBackdrop { z-index:0; pointer-events:none; }
+  #start .startCard { position:relative; z-index:1; pointer-events:auto; }
+  #start button { position:relative; z-index:2; pointer-events:auto; touch-action:manipulation; cursor:pointer; }
+  #start .menuScreen[hidden] { display:none !important; }
+  #start button:disabled { pointer-events:none; }
+
   /* Touch drag on the open game view rotates the driving camera. */
   #gl { touch-action:none; }
   /* Mobile: Aussteigen-Schaltfläche muss trotz pointer-events:none am HUD bedienbar sein. */
