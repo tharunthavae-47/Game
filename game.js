@@ -838,8 +838,8 @@
     // Closing the garage without confirming returns to the main menu.
     if (!garageWasRunning) {
       $('start').hidden = false;
-      $('menuHome').hidden = !applyChoice;
-      $('menuLocations').hidden = applyChoice;
+      $('menuHome').hidden = applyChoice;
+      $('menuLocations').hidden = !applyChoice;
       $('menuSettingsPanel').hidden = true;
     }
   }
