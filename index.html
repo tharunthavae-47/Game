@@ -144,7 +144,7 @@
     #ammo { font-size: 18px; }
   }
   @media (hover: none) and (pointer: coarse) and (orientation: portrait) {
-    body.game-active #rotateHint { display: flex; }
+    #rotateHint { display: flex; }
     .touch, body.has-turret .gunTouch { display: none; }
   }
   @media (hover:none) and (pointer:coarse) { #menuBtn { top: 156px; left: max(10px,env(safe-area-inset-left)); padding: 8px 11px; } }
@@ -401,7 +401,7 @@
       <button class="pedal gas" data-key="KeyW" aria-label="Gas gedrückt halten"><span>▴</span><span>GAS</span></button>
     </div>
   </div>
-  <div id="rotateHint" aria-live="polite"><div class="rotateCard"><div class="rotateIcon">📱</div><strong>Bitte Handy drehen</strong><span>Drave47 wird im Querformat gespielt.</span></div></div>
+  <div id="rotateHint" aria-live="polite"><div class="rotateCard"><div class="rotateIcon">📱</div><strong>Bitte Handy drehen</strong><span>Bitte drehe dein Handy ins Querformat, um DRIVE47 zu starten.</span></div></div>
   <div id="bigmap" hidden><canvas id="bigmapCanvas" aria-label="Stadtkarte Luzern"></canvas></div>
 </div>
 
@@ -426,6 +426,36 @@
     </section>
   </div>
 
+<script>
+  // Prefer landscape on phones. Browsers require a user gesture (and often fullscreen)
+  // before allowing the Screen Orientation API to lock the display.
+  (function () {
+    const isTouchDevice = () => window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+    let locking = false;
+    async function requestLandscape() {
+      if (!isTouchDevice() || locking) return;
+      locking = true;
+      try {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock('landscape');
+        }
+      } catch (_) {
+        // Unsupported or denied by the browser; the portrait rotate overlay remains visible.
+      } finally {
+        locking = false;
+      }
+    }
+    window.addEventListener('load', () => {
+      if (isTouchDevice() && screen.orientation && screen.orientation.type && screen.orientation.type.startsWith('landscape')) return;
+      requestLandscape();
+    }, { once: true });
+    document.addEventListener('pointerdown', requestLandscape, { passive: true });
+    document.addEventListener('keydown', requestLandscape);
+  })();
+</script>
 <script src="./lib.js"></script>
 <script src="./car.js"></script>
 <script src="./world.js"></script>
