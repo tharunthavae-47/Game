@@ -54,14 +54,14 @@
         render[i] = wet ? Math.min(h, -4) : Math.max(h, 0.3);
       }
 
-      // Cut the visible terrain slightly below ordinary road surfaces.
-      // This prevents the green terrain mesh from poking through roads on slopes.
+      // Keep the terrain close to the road: lower only a narrow road-edge strip by 35 cm.
+      // The asphalt remains the height reference; the surrounding landscape stays intact.
       const roadMask = G.canvas(NE.nx, NE.nz), rm = roadMask.getContext('2d');
       rm.setTransform(1 / NE.step, 0, 0, 1 / NE.step, -NE.x0 / NE.step + 0.5, -NE.z0 / NE.step + 0.5);
       rm.strokeStyle = '#fff'; rm.lineCap = 'round'; rm.lineJoin = 'round';
       for (const r of D.roads) {
         if (r[2] === 2 || r[2] === 1 || r.length < 7) continue;
-        rm.lineWidth = ROAD_W[r[0]] + NE.step + 4;
+        rm.lineWidth = ROAD_W[r[0]] + 2.5;
         rm.beginPath(); rm.moveTo(r[3], r[4]);
         for (let k = 5; k + 1 < r.length; k += 2) rm.lineTo(r[k], r[k + 1]);
         rm.stroke();
@@ -69,7 +69,7 @@
       const roadPixels = rm.getImageData(0, 0, NE.nx, NE.nz).data;
       for (let i = 0; i < render.length; i++) {
         if (roadPixels[i * 4 + 3] > 0 && d[i * 4 + 3] <= 110) {
-          render[i] = Math.min(render[i], land[i] - 2.00);
+          render[i] = Math.min(render[i], land[i] - 0.35);
         }
       }
       NE.land = land; NE.render = render;
