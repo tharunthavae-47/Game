@@ -69,7 +69,7 @@
       const roadPixels = rm.getImageData(0, 0, NE.nx, NE.nz).data;
       for (let i = 0; i < render.length; i++) {
         if (roadPixels[i * 4 + 3] > 0 && d[i * 4 + 3] <= 110) {
-          render[i] = Math.min(render[i], land[i] - 0.65);
+          render[i] = Math.min(render[i], land[i] - 2.00);
         }
       }
       NE.land = land; NE.render = render;
