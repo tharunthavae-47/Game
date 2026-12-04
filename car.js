@@ -95,6 +95,59 @@
       sound: { pulses: 2, cut: 1200, gain: 0.065 },
       brand: 'bmw', gears: [0, 55, 90, 125, 160, 195, 225, 250, 270], redline: 7000, pops: 0.05,
     },
+    
+{
+  id: 'audir8',
+  custom: 'glb',
+  glb: './models/audi_r8_v10_performance.glb',
+  glbYaw: Math.PI / 2,
+
+  name: 'Audi R8 V10 Performance',
+  short: 'R8 V10',
+  info: 'Supersportwagen · 620 PS · quattro · 331 km/h',
+
+  L: 4.43,
+  W: 1.94,
+  wb: 2.65,
+  R: 0.34,
+  track: 1.64,
+  xF: 1.35,
+
+  eye: [-0.15, 0.98, -0.34],
+  lampY: 0.6,
+  camD: 0.4,
+
+  colors: [
+    ['Mythosschwarz', 0x101116],
+    ['Ibisweiss', 0xe9e9e7],
+    ['Kemora Grau', 0x777b80],
+    ['Tango Rot', 0x9d101b],
+    ['Vegasgelb', 0xe5bd19],
+    ['Ara Blau', 0x1265a8]
+  ],
+
+  phys: {
+    acc: 11.5,
+    vmax: 92,
+    grip: 11.8,
+    hbGrip: 1.8,
+    steer: 0.64,
+    yawK: 1.0,
+    roll: 0.38,
+    brake: 36
+  },
+
+  sound: {
+    pulses: 5,
+    cut: 1800,
+    gain: 0.12
+  },
+
+  brand: 'audi',
+  gears: [0, 75, 115, 155, 195, 235, 275, 331],
+  redline: 8700,
+  pops: 0.3
+},
     {
       id: 'm4gt3', custom: 'glb', glb: './models/bmw_m4_gt3_evo.glb', glbYaw: Math.PI / 2,
       name: 'BMW M4 GT3 EVO', short: 'M4 GT3', info: 'GT3-Rennwagen · 590 PS · Heckantrieb · 290 km/h',
