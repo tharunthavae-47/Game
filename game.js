@@ -240,7 +240,7 @@
     }
     return bestY;
   }
-  function roadGroundY(x, z) { const deck = bridgeSurfaceAt(x, z); return deck == null ? G.groundY(x, z) : deck; }
+  function roadGroundY(x, z) { const road = W && W.roadSurfaceAt ? W.roadSurfaceAt(x, z) : null; if (road != null) return road; const deck = bridgeSurfaceAt(x, z); return deck == null ? G.groundY(x, z) : deck; }
 
   function free(x, z, h) {
     const S = pc.spec, c = Math.cos(h), s = Math.sin(h), hl = S.L * 0.47, hw = S.W * 0.44;
