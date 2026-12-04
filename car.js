@@ -99,7 +99,7 @@
 {
   id: 'audir8',
   custom: 'glb',
-  glb: './models/audi_r8_v10_performance.glb',
+  glb: './models/2019_audi_r8_lms_gt3.glb',
   glbYaw: Math.PI / 2,
 
   name: 'Audi R8 V10 Performance',
