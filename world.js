@@ -318,12 +318,14 @@
       // Keep the shoulder narrow: a very wide second ribbon looks like a raised,
       // separate floor on hills. Both layers follow the same sampled terrain.
       if (type <= 4) { ribbon('side', sp, w + 2, 0.12 + deckLift, 0.28); disc('side', sp[0], (w + 2) / 2, 0.12 + deckLift, 0.28); disc('side', sp[sp.length - 1], (w + 2) / 2, 0.12 + deckLift, 0.28); }
-      const surf = type === 7 ? 'wood' : type === 6 || (old && type >= 3) ? 'cobble' : 'asph';
+      // Road bridges use a continuous asphalt deck; only the dedicated wooden footbridges stay timber.
+      const surf = type === 7 ? 'wood' : flag === 1 ? 'asph' : type === 6 || (old && type >= 3) ? 'cobble' : 'asph';
       const asphaltTone = 0.76 + G.hash(ri) * 0.08; const tint = surf === 'asph' ? [asphaltTone, asphaltTone, asphaltTone * 1.02] : WHITE;
       const sw = type === 7 ? 4.2 : w;
-      ribbon(surf, sp, sw, 0.19 + deckLift, surf === 'cobble' ? 0.35 : 0.14, tint);
-      if (type !== 7) { disc(surf, sp[0], sw / 2, 0.19 + deckLift, surf === 'cobble' ? 0.35 : 0.14, tint); disc(surf, sp[sp.length - 1], sw / 2, 0.19 + deckLift, surf === 'cobble' ? 0.35 : 0.14, tint); }
-      if (type <= 2 && !old) markings(sp, type, w, ri, deckLift);
+      const deckSurfaceY = (flag === 1 ? 0.30 : 0.19) + deckLift;
+      ribbon(surf, sp, sw, deckSurfaceY, surf === 'cobble' ? 0.35 : 0.14, tint);
+      if (type !== 7) { disc(surf, sp[0], sw / 2, deckSurfaceY, surf === 'cobble' ? 0.35 : 0.14, tint); disc(surf, sp[sp.length - 1], sw / 2, deckSurfaceY, surf === 'cobble' ? 0.35 : 0.14, tint); }
+      if (type <= 2 && !old) markings(sp, type, w, ri, deckLift + (flag === 1 ? 0.16 : 0));
       const road = { type, name, w, pts, idx: roads.length, bridge: flag === 1 };
       roads.push(road);
       if (type <= 4) for (const [p, start] of [[pts[0], true], [pts[pts.length - 1], false]]) { const k = gk(p); if (!graph.has(k)) graph.set(k, []); graph.get(k).push({ road: road.idx, start }); }
