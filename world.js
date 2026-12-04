@@ -377,8 +377,8 @@
       const type = r[0], name = r[1], flag = r[2]; if (flag === 2) return;
       const pts = ptsOf(r, 3); if (pts.length < 2) return;
       const w = ROAD_W[type];
-      // Build a gentle 24 m ramp at both bridge ends. The deck rises from the normal
-      // road level into a level section above the water, then descends smoothly again.
+      // Build long, gentle approach ramps at both bridge ends. The transition starts
+      // exactly at the adjoining road height and eases smoothly onto the raised deck.
       const bridgeMinY = flag === 1 ? Math.min(...subdiv(pts, 2.5).map((p) => G.groundY(p[0], p[1]))) : 0;
       const deckLift = flag === 1 ? Math.max(1.5, 1.8 - bridgeMinY) : 0;
       const sp = subdiv(pts, 2.5);
@@ -418,7 +418,7 @@
       };
       const old = Math.hypot(pts[0][0] - OT[0], pts[0][1] - OT[1]) < 330;
       const cum = [0]; for (let i = 0; i < pts.length - 1; i++) cum.push(cum[i] + Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]));
-      const total = cum[cum.length - 1], rampLength = 24;
+      const total = cum[cum.length - 1], rampLength = 42;
       const bridgeHeightAt = flag === 1 ? (x, z, extra = 0) => {
         let bestD2 = Infinity, along = 0, ground = G.groundY(x, z);
         for (let i = 0; i < pts.length - 1; i++) {
@@ -428,7 +428,8 @@
           if (d2 < bestD2) { bestD2 = d2; along = cum[i] + Math.sqrt(len2) * t; ground = G.groundY(px, pz); }
         }
         const ramp = G.clamp(Math.min(along, total - along) / rampLength, 0, 1);
-        const smooth = ramp * ramp * (3 - 2 * ramp);
+        // Quintic smootherstep: zero slope and curvature at both ends of the ramp.
+        const smooth = ramp * ramp * ramp * (ramp * (ramp * 6 - 15) + 10);
         // Match the smoothed road profile at the bridge ends so the deck joins
         // the adjoining asphalt without a visible vertical lip.
         const normalRoad = roadHeightAt(x, z);
@@ -438,7 +439,9 @@
       // Do not draw a raised terrain-coloured shoulder underneath bridge asphalt.
       if (type <= 4 && flag !== 1) { const shoulderHeight = (x, z) => roadHeightAt(x, z, 0.12); ribbon('side', sp, w + 2, 0.12, 0.28, WHITE, -Infinity, shoulderHeight); disc('side', sp[0], (w + 2) / 2, 0.12, 0.28, WHITE, -Infinity, shoulderHeight); disc('side', sp[sp.length - 1], (w + 2) / 2, 0.12, 0.28, WHITE, -Infinity, shoulderHeight); }
       // Bridges get a dedicated fully opaque dark-charcoal asphalt material.
-      const surf = type === 7 ? 'wood' : flag === 1 ? 'bridgeAsph' : 'asph';
+      // Use the same asphalt material on bridge and normal roads so there is no
+      // sudden texture/material seam at either bridge entrance or exit.
+      const surf = type === 7 ? 'wood' : 'asph';
       const asphaltTone = 0.76 + G.hash(ri) * 0.08; const tint = surf === 'asph' ? [asphaltTone, asphaltTone, asphaltTone * 1.02] : WHITE;
       const sw = type === 7 ? 4.2 : w;
       const deckSurfaceY = (flag === 1 ? 0.30 : 0.19) + deckLift;
