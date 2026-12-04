@@ -131,6 +131,7 @@
     $('footTouch').hidden = !onFoot;
     $('footInteract').textContent = onFoot ? 'EINSTEIGEN' : 'AUSSTEIGEN';
     $('cameraBtn').hidden = onFoot;
+    $('cameraResetBtn').hidden = onFoot;
     $('weapon').hidden = onFoot || !pc.turret;
     document.body.classList.toggle('on-foot', onFoot);
   }
