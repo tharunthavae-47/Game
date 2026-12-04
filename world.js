@@ -535,6 +535,7 @@
       roof: G.antiTile(new T.MeshStandardMaterial({ name: 'roof', map: roofTexture, bumpMap: roofTexture, bumpScale: 0.11, vertexColors: true, roughness: 0.86, side: T.DoubleSide })),
       flat: G.antiTile(new T.MeshStandardMaterial({ name: 'flat', map: concreteTexture, bumpMap: concreteTexture, bumpScale: 0.035, color: 0x8a8885, vertexColors: true, roughness: 0.93, side: T.DoubleSide })),
       woodb: wood,
+      detail: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.12, side: T.DoubleSide }),
     };
     for (const k of ['old', 'classic', 'modern', 'shop']) facM[k].emissiveMap = null;
     const PAL = {
@@ -544,6 +545,8 @@
       roof: [0x9c4a32, 0x8a3f2b, 0xa65a3c, 0x7a3a28, 0x6b6a68, 0x8d5b45, 0x5e5b58],
     };
     const BB = bucketMap();
+    // Separate, chunk-batched geometry for per-building architectural details.
+    const DB = bucketMap();
     const quadV = (b, p0, p1, p2, p3, n, uv, c0, c1) => { const P = [p0, p1, p2, p0, p2, p3], U = [uv[0], uv[1], uv[2], uv[0], uv[2], uv[3]], C = [c0, c0, c1, c0, c1, c1]; for (let i = 0; i < 6; i++) V(b, P[i][0], P[i][1], P[i][2], n[0], n[1], n[2], U[i][0], U[i][1], C[i]); };
     const tri = new T.Vector3(), e1 = new T.Vector3(), e2 = new T.Vector3();
     function face(b, verts, uvs, col, cx, cz) {
@@ -606,6 +609,51 @@
         }
         const yb = shop ? start : baseY;
         quadV(fb, [p[0], yb, p[1]], [q[0], yb, q[1]], [q[0], wallTop, q[1]], [p[0], wallTop, p[1]], nn, [[0, (yb - start) / fh], [bays, (yb - start) / fh], [bays, floors], [0, floors]], shop ? tint.map((v) => v * 0.85) : tintAO, tint);
+        // Give buildings individual silhouettes: deterministic balconies, railings
+        // and facade accents, all merged into one mesh per 300 m world chunk.
+        const balconyChance = G.hash(bi * 19.73 + i * 5.17);
+        if (A > 65 && kind !== 1 && kind !== 2 && L > 5.5 && balconyChance > 0.28 && balconyChance < 0.9) {
+          const tangentX = dx / L, tangentZ = dz / L;
+          const depth = 0.72 + hs * 0.42;
+          const balconyHalf = Math.min(0.78, (L / bays) * (0.27 + hs2 * 0.08));
+          const detail = DB.at('detail|' + key);
+          const slabCol = hexRGB(hs < 0.5 ? 0x777b7d : 0xaaa69d);
+          const railCol = hexRGB(hs2 < 0.5 ? 0x343b40 : 0x59636a);
+          const glassCol = hexRGB(0x8da9b2);
+          for (let bay = 0; bay < bays; bay++) {
+            if ((bay + bi) % 2 !== 0 || G.hash(bi * 31.7 + i * 7.1 + bay * 13.3) < 0.38) continue;
+            const floorIndex = 1 + Math.floor(G.hash(bi * 17.1 + bay * 3.7 + i) * Math.max(1, floors - 1));
+            if (floorIndex >= floors) continue;
+            const along = (bay + 0.5) * (L / bays);
+            const bx = p[0] + tangentX * along + nn[0] * 0.12;
+            const bz = p[1] + tangentZ * along + nn[2] * 0.12;
+            const by = start + floorIndex * fh + 0.12;
+            const lx = bx - tangentX * balconyHalf, lz = bz - tangentZ * balconyHalf;
+            const rx = bx + tangentX * balconyHalf, rz = bz + tangentZ * balconyHalf;
+            const olx = lx + nn[0] * depth, olz = lz + nn[2] * depth;
+            const orx = rx + nn[0] * depth, orz = rz + nn[2] * depth;
+            // Concrete balcony floor.
+            quadV(detail, [lx, by, lz], [rx, by, rz], [orx, by, orz], [olx, by, olz], [0, 1, 0],
+              [[0, 0], [1, 0], [1, 1], [0, 1]], slabCol, slabCol);
+            // Front glass/metal balustrade and its top rail.
+            const railBottom = by + 0.12, railTop = by + 0.92;
+            quadV(detail, [olx, railBottom, olz], [orx, railBottom, orz], [orx, railTop, orz], [olx, railTop, olz], nn,
+              [[0, 0], [1, 0], [1, 1], [0, 1]], glassCol, glassCol);
+            quadV(detail,
+              [olx, railTop, olz], [orx, railTop, orz],
+              [orx + nn[0] * 0.07, railTop + 0.07, orz + nn[2] * 0.07],
+              [olx + nn[0] * 0.07, railTop + 0.07, olz + nn[2] * 0.07],
+              nn, [[0, 0], [1, 0], [1, 1], [0, 1]], railCol, railCol);
+            // Short side rails make the balcony read as a real projecting structure.
+            for (const side of [-1, 1]) {
+              const sx = side < 0 ? lx : rx, sz = side < 0 ? lz : rz;
+              const ex = side < 0 ? olx : orx, ez = side < 0 ? olz : orz;
+              const sideNormal = [side * tangentX, 0, side * tangentZ];
+              quadV(detail, [sx, railBottom, sz], [ex, railBottom, ez], [ex, railTop, ez], [sx, railTop, sz],
+                sideNormal, [[0, 0], [1, 0], [1, 1], [0, 1]], glassCol, glassCol);
+            }
+          }
+        }
       }
       const roofCol = hexRGB(rcol >= 0 ? rcol : PAL.roof[Math.floor(hs * PAL.roof.length)]);
       let flat = roofTag === 1 || A > 1500 || (variant === 'modern' && hs < 0.65 && A > 45) || (kind === 3 && A > 500);
@@ -666,6 +714,7 @@
       }
     });
     flush(BB, (m) => facM[m], world, true);
+    flush(DB, (m) => facM[m], world, true);
     flush(KB, (m) => facM[m], world, true);
     flush(RB, (m) => roadMats[m], world, false);
     // Bahnhof Luzern: gewölbte Glas-Perronhalle, Stahlrippen und historisches Steinportal.
