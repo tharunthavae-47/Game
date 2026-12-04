@@ -501,7 +501,7 @@
   let camLookYaw = 0, camLookPitch = 0, camDragPointer = null, camDragX = 0, camDragY = 0;
   const gameCanvas = $('gl');
   gameCanvas.addEventListener('pointerdown', (e) => {
-    if (!running || onFoot || e.pointerType !== 'touch' || e.clientX < innerWidth * 0.42) return;
+    if (!running || onFoot || e.pointerType !== 'touch' || e.clientX < innerWidth * 0.5) return;
     camDragPointer = e.pointerId; camDragX = e.clientX; camDragY = e.clientY;
     try { gameCanvas.setPointerCapture(e.pointerId); } catch (_) {}
   });
@@ -509,8 +509,9 @@
     if (camDragPointer !== e.pointerId) return;
     const dx = e.clientX - camDragX, dy = e.clientY - camDragY;
     camDragX = e.clientX; camDragY = e.clientY;
-    camLookYaw = G.clamp(camLookYaw - dx * 0.008, -Math.PI * 0.92, Math.PI * 0.92);
-    camLookPitch = G.clamp(camLookPitch + dy * 0.006, -0.32, 0.42);
+    // Horizontal dragging can make a complete 360-degree orbit around the car.
+    camLookYaw -= dx * 0.008;
+    camLookPitch = G.clamp(camLookPitch + dy * 0.006, -0.38, 0.58);
   });
   const endCameraDrag = (e) => { if (camDragPointer === e.pointerId) camDragPointer = null; };
   gameCanvas.addEventListener('pointerup', endCameraDrag);
@@ -523,6 +524,26 @@
   $('cameraBtn').addEventListener('click', (e) => {
     e.preventDefault();
     cycleCamera();
+  });
+  function recenterCamera() {
+    camMode = 0;
+    camLookYaw = 0;
+    camLookPitch = 0;
+    camYaw = P.h;
+    camDragPointer = null;
+    const distance = 6.4 + pc.spec.L * 0.1 + (pc.spec.camD || 0);
+    const height = 2.0 + (pc.spec.camH || 0);
+    camPos.set(P.x - Math.cos(P.h) * distance, P.y + height, P.z - Math.sin(P.h) * distance);
+    camera.position.copy(camPos);
+    look.set(P.x, P.y + 1.1, P.z);
+    camera.lookAt(look);
+    camera.fov = 62;
+    camera.updateProjectionMatrix();
+    toast('Kamera zentriert', 'Ansicht zurückgesetzt');
+  }
+  $('cameraResetBtn').addEventListener('click', (e) => {
+    e.preventDefault();
+    recenterCamera();
   });
   const camPos = new T.Vector3(), tmpV = new T.Vector3(), look = new T.Vector3();
   function updateCamera(dt, time) {
