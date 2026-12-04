@@ -96,6 +96,16 @@
       brand: 'bmw', gears: [0, 55, 90, 125, 160, 195, 225, 250, 270], redline: 7000, pops: 0.05,
     },
     {
+      id: 'm4gt3', custom: 'glb', glb: './models/bmw_m4_gt3_evo.glb', glbYaw: Math.PI / 2,
+      name: 'BMW M4 GT3 EVO', short: 'M4 GT3', info: 'GT3-Rennwagen · 590 PS · Heckantrieb · 290 km/h',
+      L: 5.02, W: 2.04, wb: 2.92, R: 0.35, track: 1.72, xF: 1.5,
+      eye: [-0.15, 0.98, -0.34], lampY: 0.6, camD: 0.4,
+      colors: [['Saphirschwarz', 0x0b0d12], ['Alpinweiss', 0xe9ebec], ['BMW-M-Blau', 0x1c69d4], ['São-Paulo-Gelb', 0xe0b41a], ['Toronto-Rot', 0xa3121b]],
+      phys: { acc: 12.5, vmax: 80.5, grip: 11.2, hbGrip: 1.6, steer: 0.6, yawK: 1.05, roll: 0.5, brake: 34 },
+      sound: { pulses: 3, cut: 1700, gain: 0.1 },
+      brand: 'bmw', gears: [0, 78, 118, 158, 198, 236, 270, 292], redline: 7500, pops: 0.35,
+    },
+    {
       id: 'rpz93', custom: 'piranha', name: 'Mowag Piranha 8×8 ', short: 'Piranha', info: '275 PS Detroit-Diesel · 12,3 t · 8×8 · 100 km/h', plate: 'M 84711', plateMil: true,
       L: 6.93, W: 2.66, wb: 2.9, R: 0.535, tireW: 0.33, track: 2.22,
       axles: [[1.865, 1], [0.715, 0.62], [-0.885, 0], [-2.035, 0]],
@@ -584,7 +594,142 @@
     return { root, tilt, body, wheels, tailMat, headMat, model: null, spec: S, cabPaint: paint, turret: tur, muzzle: new T.Vector3(2.22, 0.38, 0.14), flash };
   }
 
+  // Imported glTF vehicles: the model is normalised once into the car frame used by the
+  // game (x forward, y up, z lateral, wheels touching y = 0), static parts are merged per
+  // material to keep draw calls low, and each wheel gets the pivot/spin groups physics drives.
+  const GLB = {};
+  const toF32 = (attr) => {
+    const n = attr.count, s = attr.itemSize, a = new Float32Array(n * s), get = ['getX', 'getY', 'getZ', 'getW'];
+    for (let i = 0; i < n; i++) for (let k = 0; k < s; k++) a[i * s + k] = attr[get[k]](i);
+    return new T.BufferAttribute(a, s);
+  };
+  function cleanGeometry(src) {
+    const g = new T.BufferGeometry(), n = src.attributes.position.count;
+    g.setAttribute('position', toF32(src.attributes.position));
+    if (src.attributes.normal) g.setAttribute('normal', toF32(src.attributes.normal));
+    g.setAttribute('uv', src.attributes.uv ? toF32(src.attributes.uv) : new T.BufferAttribute(new Float32Array(n * 2), 2));
+    if (src.index) g.setIndex(Array.from(src.index.array)); else g.setIndex(Array.from({ length: n }, (_, i) => i));
+    if (!src.attributes.normal) g.computeVertexNormals();
+    return g;
+  }
+  function splitByX(geo) {
+    const idx = geo.index.array, pos = geo.attributes.position, front = [], rear = [];
+    for (let t = 0; t < idx.length; t += 3) {
+      const cx = pos.getX(idx[t]) + pos.getX(idx[t + 1]) + pos.getX(idx[t + 2]);
+      (cx >= 0 ? front : rear).push(idx[t], idx[t + 1], idx[t + 2]);
+    }
+    const part = (list) => { if (!list.length) return null; const g = geo.clone(); g.setIndex(list); return g; };
+    return [part(front), part(rear)];
+  }
+  function prepareGlb(S, gltf) {
+    const scene = gltf.scene; scene.updateMatrixWorld(true);
+    const box = new T.Box3().setFromObject(scene), size = box.getSize(new T.Vector3()), ctr = box.getCenter(new T.Vector3());
+    const yaw = S.glbYaw || 0, lengthAxis = Math.abs(Math.sin(yaw)) > 0.5 ? size.z : size.x, s = S.L / lengthAxis;
+    const toCar = new T.Matrix4().makeRotationY(yaw).multiply(new T.Matrix4().makeScale(s, s, s)).multiply(new T.Matrix4().makeTranslation(-ctr.x, -box.min.y, -ctr.z));
+
+    const wheels = [];
+    scene.traverse((o) => {
+      const m = /wheel[\s_]*(front|rear)[\s_]*(l|r)$/i.exec(o.name);
+      if (m && !wheels.some((w) => w.node === o)) wheels.push({ node: o, front: m[1].toLowerCase() === 'front' });
+    });
+    const wheelOf = (o) => { for (let p = o; p; p = p.parent) { const w = wheels.find((x) => x.node === p); if (w) return w; } return null; };
+    const isBrake = (o) => /brake|caliper/i.test(o.name + ' ' + (o.material && o.material.name));
+    const mat4 = new T.Matrix4(), tmpBox = new T.Box3();
+    for (const w of wheels) {
+      const wb = new T.Box3();
+      w.node.traverse((o) => {
+        if (!o.isMesh || isBrake(o)) return;
+        o.geometry.computeBoundingBox();
+        wb.union(tmpBox.copy(o.geometry.boundingBox).applyMatrix4(mat4.multiplyMatrices(toCar, o.matrixWorld)));
+      });
+      w.c = wb.getCenter(new T.Vector3()); w.r = (wb.max.y - wb.min.y) / 2;
+    }
+
+    let lightMat = null;
+    const groups = new Map();
+    const push = (key, material, geo, extra) => { let g = groups.get(key); if (!g) groups.set(key, (g = { material, geos: [], ...extra })); g.geos.push(geo); };
+    scene.traverse((o) => {
+      if (!o.isMesh || Array.isArray(o.material)) return;
+      const mat = o.material, w = wheelOf(o);
+      if (mat.transmission > 0) { mat.transmission = 0; mat.transparent = true; mat.opacity = Math.min(mat.opacity, 0.45); mat.depthWrite = false; }
+      const geo = cleanGeometry(o.geometry).applyMatrix4(mat4.multiplyMatrices(toCar, o.matrixWorld));
+      if (w) { geo.translate(-w.c.x, -w.c.y, -w.c.z); const spin = !isBrake(o); push(wheels.indexOf(w) + '|' + spin + '|' + mat.uuid, mat, geo, { wheel: w, spin, role: 'orig' }); return; }
+      if (/car_paint/i.test(mat.name)) { push('paint', mat, geo, { role: 'paint' }); return; }
+      if (/light/i.test(mat.name)) {
+        lightMat = lightMat || mat;
+        const [front, rear] = splitByX(geo);
+        if (front) push('head', mat, front, { role: 'head' });
+        if (rear) push('tail', mat, rear, { role: 'tail' });
+        return;
+      }
+      push('b|' + mat.uuid, mat, geo, { role: 'orig' });
+    });
+    const parts = [];
+    for (const g of groups.values()) {
+      const geometry = g.geos.length > 1 ? window.ADDONS.mergeGeometries(g.geos, false) : g.geos[0];
+      if (!geometry) continue;
+      geometry.computeBoundingSphere();
+      parts.push({ geometry, material: g.material, role: g.role, wheel: g.wheel, spin: g.spin });
+    }
+
+    if (wheels.length) {
+      const avg = (list, f) => list.reduce((a, w) => a + f(w), 0) / list.length;
+      const fr = wheels.filter((w) => w.front), rr = wheels.filter((w) => !w.front);
+      S.R = avg(wheels, (w) => w.r);
+      if (fr.length && rr.length) { S.xF = avg(fr, (w) => w.c.x); S.wb = S.xF - avg(rr, (w) => w.c.x); }
+      S.track = avg(wheels, (w) => Math.abs(w.c.z)) * 2;
+    }
+    S.W = (Math.abs(Math.sin(yaw)) > 0.5 ? size.x : size.z) * s;
+    lightMat = lightMat || new T.MeshStandardMaterial({ color: 0x222222, emissive: 0xffffff });
+    return { parts, lightMat };
+  }
+  function assembleGlb(car, prep) {
+    const S = car.spec;
+    const headMat = prep.lightMat.clone(), tailMat = prep.lightMat.clone();
+    headMat.emissiveIntensity = 1.8; tailMat.emissiveIntensity = 0.9;
+    if (!tailMat.emissiveMap) tailMat.emissive.set(0xff1a10);
+    car.headMat = headMat; car.tailMat = tailMat;
+    const matFor = (p) => (p.role === 'paint' ? car.cabPaint : p.role === 'head' ? headMat : p.role === 'tail' ? tailMat : p.material);
+    const pivots = new Map();
+    for (const p of prep.parts) {
+      const mesh = new T.Mesh(p.geometry, matFor(p));
+      mesh.castShadow = !mesh.material.transparent; mesh.receiveShadow = true;
+      if (!p.wheel) { car.body.add(mesh); continue; }
+      let w = pivots.get(p.wheel);
+      if (!w) {
+        const pivot = new T.Group(), spin = new T.Group();
+        pivot.position.set(p.wheel.c.x, S.R, p.wheel.c.z); pivot.add(spin); car.tilt.add(pivot);
+        w = { pivot, spin, front: p.wheel.front }; pivots.set(p.wheel, w); car.wheels.push(w);
+      }
+      (p.spin ? w.spin : w.pivot).add(mesh);
+    }
+  }
+  function loadGlb(S) {
+    let entry = GLB[S.glb];
+    if (entry) return entry;
+    entry = GLB[S.glb] = { prep: null, waiting: [] };
+    new window.ADDONS.GLTFLoader(G.manager).load(S.glb, (gltf) => {
+      entry.prep = prepareGlb(S, gltf);
+      for (const car of entry.waiting) assembleGlb(car, entry.prep);
+      entry.waiting.length = 0;
+    }, undefined, (err) => console.error('Fahrzeugmodell konnte nicht geladen werden:', S.glb, err));
+    return entry;
+  }
+  function buildGlb(S, paint) {
+    const root = new T.Group(), tilt = new T.Group(), body = new T.Group();
+    root.add(tilt); tilt.add(body);
+    const pending = new T.MeshStandardMaterial({ emissive: 0xffffff });
+    const car = { root, tilt, body, wheels: [], tailMat: pending, headMat: pending.clone(), model: null, spec: S, cabPaint: paint };
+    const sh = new T.Mesh(new T.PlaneGeometry(S.L + 0.7, S.W + 0.6), new T.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false, opacity: 0.9, polygonOffset: true, polygonOffsetFactor: -4 }));
+    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.03; sh.renderOrder = 2; tilt.add(sh);
+    const entry = loadGlb(S);
+    if (entry.prep) assembleGlb(car, entry.prep); else entry.waiting.push(car);
+    return car;
+  }
+  for (const S of G.CARS) if (S.custom === 'glb') loadGlb(S);
+
   G.buildCar = function (S, paint, detail) {
+    if (S.custom === 'glb') return buildGlb(S, paint);
     if (S.custom === 'piranha') return buildPiranha(S, paint, detail);
     const m = mats(), M = bodyModel(S);
     const root = new T.Group(), tilt = new T.Group(), body = new T.Group();
