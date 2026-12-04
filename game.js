@@ -651,9 +651,16 @@
     garageRenderer.render(garageScene, garageCamera);
     garageFrame = requestAnimationFrame(renderGarage);
   }
-  function openGarage() {
+  let garageMode = 'browse';
+  function openGarage(mode = (running ? 'select' : 'browse')) {
     if (!$('garageModal').hidden) return;
+    garageMode = mode;
     garageWasRunning = running; running = false;
+    const selecting = garageMode === 'select';
+    $('garageTitle').textContent = selecting ? 'Fahrzeug auswählen' : 'Fahrzeug-Ausstellung';
+    $('garageChoose').hidden = !selecting;
+    $('garageChoose').textContent = selecting ? 'WEITER ZUR STANDORTWAHL  ›' : '';
+    $('garageCars').setAttribute('aria-label', selecting ? 'Fahrzeug auswählen' : 'Fahrzeuge ansehen');
     // Hide the main-menu panels while the garage is open.
     $('menuHome').hidden = true;
     $('menuLocations').hidden = true;
@@ -766,8 +773,8 @@
       $('go').textContent = 'IN ' + (selectedStart === 'luzern' ? 'LUZERN' : selectedStart === 'littau' ? 'LITTAU' : 'EMMEN') + ' STARTEN';
     });
   });
-  $('menuPlay').addEventListener('click', () => { $('menuHome').hidden = true; $('menuLocations').hidden = false; $('menuSettingsPanel').hidden = true; });
-  $('menuGarage').addEventListener('click', openGarage);
+  $('menuPlay').addEventListener('click', () => openGarage('select'));
+  $('menuGarage').addEventListener('click', () => openGarage('browse'));
   $('menuSettings').addEventListener('click', () => { $('menuHome').hidden = true; $('menuSettingsPanel').hidden = false; });
   $('locationBack').addEventListener('click', () => { $('menuLocations').hidden = true; $('menuHome').hidden = false; });
   $('settingsBack').addEventListener('click', () => { $('menuSettingsPanel').hidden = true; $('menuHome').hidden = false; });
