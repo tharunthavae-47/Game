@@ -3,7 +3,7 @@
 
   G.CARS = [
     {
-      id: 'e92', name: 'BMW 335i Coupé', short: '335i', info: '306 PS · 0–100 in 5,5 s · 250 km/h', plate: 'LU 214566',
+      id: 'e92', name: 'BMW 335i Cabrio', short: '335i', info: '306 PS · 0–100 in 5,5 s · 250 km/h', plate: 'LU 214566',
       L: 4.61, W: 1.78, wb: 2.76, R: 0.335, tireW: 0.245, track: 1.52, xF: 1.515,
       planP: 4.5, secN: 3.2, tumble: 0.06,
       top: [[-2.305, 0.6], [-2.29, 0.8], [-2.22, 0.93], [-2.05, 0.985], [-1.6, 1.0], [-1.0, 0.985], [0.2, 0.955], [0.9, 0.92], [1.5, 0.86], [1.95, 0.79], [2.2, 0.72], [2.29, 0.64], [2.305, 0.52]],
@@ -27,7 +27,7 @@
       grille: { y: 0.71, w: 0.31, h: 0.29, gap: 0.19, chrome: false },
       head: { y: 0.84, z: 0.69, w: 0.43, h: 0.12 }, tail: { y: 1.0, z: 0.66 },
       plateF: 0.47, plateR: 0.86, exhaust: [[0.5, 0.36], [0.63, 0.36]], wheel: 'black', caliper: 0x1c4fd8,
-      colors: [['Toronto-Rot', 0xa3121b], ['Marina-Bay-Blau', 0x1a3f8f], ['Donington-Grau', 0x5c6166], ['Saphirschwarz', 0x0b0d12]],
+      colors: [['Rot', 0xa3121b], ['Blau', 0x1a3f8f], ['Grau', 0x5c6166], ['Schwarz', 0x0b0d12]],
       phys: { acc: 10.6, vmax: 79, grip: 9.6, hbGrip: 1.7, steer: 0.56, yawK: 0.92 },
       sound: { pulses: 3, cut: 900, gain: 0.09 },
       brand: 'bmw', gears: [0, 58, 92, 128, 162, 196, 230, 262, 300], pops: 0.22,
@@ -106,7 +106,7 @@
       brand: 'bmw', gears: [0, 78, 118, 158, 198, 236, 270, 292], redline: 7500, pops: 0.35,
     },
     {
-      id: 'rpz93', custom: 'piranha', name: 'Mowag Piranha 8×8 ', short: 'Piranha', info: '275 PS Detroit-Diesel · 12,3 t · 8×8 · 100 km/h', plate: 'M 84711', plateMil: true,
+      id: 'rpz93', custom: 'piranha', name: 'Mowag Piranha 8×8 ', short: 'Piranha', info: '275 PS Detroit-Diesel · 12,3 t · 8×8 · 100 km/h', plate: 'Nuraht47', plateMil: true,
       L: 6.93, W: 2.66, wb: 2.9, R: 0.535, tireW: 0.33, track: 2.22,
       axles: [[1.865, 1], [0.715, 0.62], [-0.885, 0], [-2.035, 0]],
       hull: [
