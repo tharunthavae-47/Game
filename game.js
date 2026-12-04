@@ -425,7 +425,9 @@
     const fx = Math.cos(P.h), fz = Math.sin(P.h), rx = -fz, rz = fx;
     let vf = P.vx * fx + P.vz * fz, vr = P.vx * rx + P.vz * rz;
     const cell = G.cell(P.x, P.z), onRoad = cell === 2;
-    const vmax = PH.vmax * (boost ? 1.1 : 1) * (onRoad ? 1 : PH.offroad ?? 0.5);
+    // Volle Höchstgeschwindigkeit auch auf Gehwegen, Plätzen und befahrbarem Gelände.
+    // Der Untergrund beeinflusst weiterhin den Grip, begrenzt aber nicht mehr das Tempo.
+    const vmax = PH.vmax * (boost ? 1.1 : 1);
     const brakeA = PH.brake ?? 26;
     P.brake = false; P.throttle = 0;
     if (up) { if (vf < -0.5) { vf += brakeA * 0.85 * dt; P.brake = true; } else { const kk = Math.max(0, 1 - vf / vmax); vf += PH.acc * (boost ? 1.35 : 1) * Math.pow(kk, 0.65) * dt; P.throttle = 1; } }
@@ -433,7 +435,7 @@
     else vf -= Math.sign(vf) * Math.min(Math.abs(vf), (0.9 + Math.abs(vf) * 0.03) * dt);
     if (hb) { vf -= Math.sign(vf) * Math.min(Math.abs(vf), 5 * dt); P.brake = true; }
     vf -= vf * Math.abs(vf) * 0.00055 * dt;
-    if (!onRoad) vf -= vf * (PH.offDrag ?? 0.5) * dt;
+    // Kein künstlicher Geschwindigkeitsverlust mehr nur weil das Auto die Strasse verlässt.
     vf -= 9.81 * Math.sin(P.pitch) * dt;
     P.steer += ((rt ? 1 : 0) - (lf ? 1 : 0) - P.steer) * Math.min(1, dt * 7);
     const ang = P.steer * (PH.steer / (1 + Math.abs(vf) / 17));
