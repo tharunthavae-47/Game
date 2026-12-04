@@ -603,6 +603,98 @@
       grass.castShadow = false; grass.receiveShadow = false; grass.computeBoundingSphere(); treeGroup.add(grass);
     }
 
+    // Parkränder erhalten niedrige, dicht bewachsene Hecken. Die Segmente
+    // folgen den vorhandenen Grünflächen-Umrissen; Strassen und Gebäude bleiben frei.
+    const hedgeGeo = mergeColored([
+      [tr(new T.IcosahedronGeometry(0.82, 1), 0, 0.58, 0), 0x365c2b],
+      [tr(new T.IcosahedronGeometry(0.66, 1), -0.58, 0.48, 0.08), 0x477238],
+      [tr(new T.IcosahedronGeometry(0.68, 1), 0.58, 0.5, -0.06), 0x416a31]
+    ]);
+    const hedgeList = [];
+    for (let fi = 0; fi < D.parks.length; fi++) {
+      const poly = D.parks[fi];
+      for (let j = 0; j < poly.length; j += 2) {
+        const ax = poly[j], az = poly[j + 1], bx = poly[(j + 2) % poly.length], bz = poly[(j + 3) % poly.length];
+        const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
+        if (len < 7) continue;
+        const steps = Math.floor(len / 3.4);
+        for (let s = 1; s < steps; s++) {
+          const t = s / steps, x = ax + dx * t, z = az + dz * t;
+          const nx = -dz / len, nz = dx / len;
+          const hx = x + nx * 1.1, hz = z + nz * 1.1;
+          if (G.cell(hx, hz) !== 1 || G.cell(hx + nx * 1.8, hz + nz * 1.8) !== 1) continue;
+          hedgeList.push([hx, G.groundY(hx, hz), hz, Math.atan2(dx, dz), G.hash(fi * 71 + j * 3 + s)]);
+          if (hedgeList.length >= 1800) break;
+        }
+        if (hedgeList.length >= 1800) break;
+      }
+      if (hedgeList.length >= 1800) break;
+    }
+    if (hedgeList.length) {
+      const hedges = new T.InstancedMesh(hedgeGeo, bushMat, hedgeList.length);
+      hedgeList.forEach((h, i) => {
+        q4.setFromAxisAngle(yAx, h[3]); s4.set(1.9, 0.78 + h[4] * 0.18, 0.78);
+        p4.set(h[0], h[1], h[2]); m4.compose(p4, q4, s4); hedges.setMatrixAt(i, m4);
+        tc.setHSL(0.25 + h[4] * 0.035, 0.43, 0.57 + h[4] * 0.12); hedges.setColorAt(i, tc);
+      });
+      hedges.castShadow = true; hedges.receiveShadow = true; hedges.computeBoundingSphere(); treeGroup.add(hedges);
+    }
+
+    // Kleine Wildblumen lockern Parkwiesen auf; einzelne Farbtöne variieren
+    // deterministisch, damit die Landschaft bei jedem Start gleich bleibt.
+    const flowerGeo = mergeColored([
+      [tr(new T.CylinderGeometry(0.025, 0.035, 0.48, 5), 0, 0.24, 0), 0x47733a],
+      [tr(new T.SphereGeometry(0.105, 6, 5), 0, 0.49, 0), 0xf0d66a],
+      [tr(new T.SphereGeometry(0.105, 6, 5), 0.15, 0.48, 0), 0xf4e6c5],
+      [tr(new T.SphereGeometry(0.105, 6, 5), -0.15, 0.48, 0), 0xf4e6c5],
+      [tr(new T.SphereGeometry(0.105, 6, 5), 0, 0.48, 0.15), 0xf4e6c5],
+      [tr(new T.SphereGeometry(0.105, 6, 5), 0, 0.48, -0.15), 0xf4e6c5]
+    ]);
+    const flowerPoints = [];
+    for (let fi = 0; fi < D.parks.length; fi++) {
+      const poly = D.parks[fi];
+      let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+      for (let j = 0; j < poly.length; j += 2) { minX = Math.min(minX, poly[j]); maxX = Math.max(maxX, poly[j]); minZ = Math.min(minZ, poly[j + 1]); maxZ = Math.max(maxZ, poly[j + 1]); }
+      const area = (maxX - minX) * (maxZ - minZ), attempts = Math.min(2400, Math.max(80, Math.round(area / 9)));
+      for (let j = 0; j < attempts && flowerPoints.length < 1500; j++) {
+        const seed = fi * 281.3 + j * 11.7, x = minX + G.hash(seed + 2) * (maxX - minX), z = minZ + G.hash(seed + 7) * (maxZ - minZ);
+        if (!pip(x, z, poly) || G.cell(x, z) !== 1 || G.hash(seed + 13) < 0.42) continue;
+        flowerPoints.push([x, G.groundY(x, z), z, 0.55 + G.hash(seed + 19) * 0.75, G.hash(seed + 23)]);
+      }
+    }
+    if (flowerPoints.length) {
+      const flowers = new T.InstancedMesh(flowerGeo, treeMat, flowerPoints.length);
+      flowerPoints.forEach((f, i) => {
+        q4.setFromAxisAngle(yAx, f[4] * 6.28); s4.set(f[3], f[3], f[3]);
+        p4.set(f[0], f[1], f[2]); m4.compose(p4, q4, s4); flowers.setMatrixAt(i, m4);
+        tc.setHSL(f[4] < 0.33 ? 0.12 : f[4] < 0.66 ? 0.92 : 0.72, 0.52, 0.78); flowers.setColorAt(i, tc);
+      });
+      flowers.castShadow = false; flowers.receiveShadow = false; flowers.computeBoundingSphere(); treeGroup.add(flowers);
+    }
+
+    // Dezente Natursteine an Grünflächenrändern sorgen für mehr Maßstab und Tiefe.
+    const rockGeo = new T.IcosahedronGeometry(0.55, 1);
+    const rockMat = new T.MeshStandardMaterial({ color: 0x77776c, roughness: 0.98 });
+    const rockPoints = [];
+    for (let t = 0; t < 3200 && rockPoints.length < 650; t++) {
+      const seed = t * 17.31, ang = G.hash(seed) * Math.PI * 2, r = 5 + G.hash(seed + 3) * 55;
+      const poly = D.parks[Math.floor(G.hash(seed + 5) * Math.max(1, D.parks.length))];
+      if (!poly) break;
+      let cx = 0, cz = 0; for (let j = 0; j < poly.length; j += 2) { cx += poly[j]; cz += poly[j + 1]; }
+      cx /= poly.length / 2; cz /= poly.length / 2;
+      const x = cx + Math.cos(ang) * r, z = cz + Math.sin(ang) * r;
+      if (!pip(x, z, poly) || G.cell(x, z) !== 1) continue;
+      rockPoints.push([x, G.groundY(x, z) - 0.05, z, 0.35 + G.hash(seed + 9) * 0.9, G.hash(seed + 11)]);
+    }
+    if (rockPoints.length) {
+      const rocks = new T.InstancedMesh(rockGeo, rockMat, rockPoints.length);
+      rockPoints.forEach((r, i) => {
+        q4.setFromAxisAngle(yAx, r[4] * 6.28); s4.set(r[3] * 1.25, r[3] * 0.55, r[3]);
+        p4.set(r[0], r[1], r[2]); m4.compose(p4, q4, s4); rocks.setMatrixAt(i, m4);
+      });
+      rocks.castShadow = true; rocks.receiveShadow = true; rocks.computeBoundingSphere(); treeGroup.add(rocks);
+    }
+
     {
       const lamps = [], poles = [];
       const yaw = [];
