@@ -255,7 +255,7 @@
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     if (keys[e.code]) return; keys[e.code] = true;
     if (!running) return;
-    if (e.code === 'KeyE') { toggleOnFoot(); return; }
+    if (e.code === 'KeyX') { toggleOnFoot(); return; }
     if (onFoot) return;
     if (e.code === 'KeyC') cycleCamera();
     if (e.code === 'KeyM') toggleMap();
@@ -920,6 +920,7 @@
   }
   function backToMainMenu() {
     $('pauseModal').hidden = true; pauseWasRunning = false; running = false;
+    onFoot = false; walker.root.visible = false; document.body.classList.remove('on-foot');
     for (const code in keys) keys[code] = false;
     releaseAllTouchKeys();
     if (!$('bigmap').hidden) toggleMap();
@@ -969,6 +970,7 @@
     $('menuSettingsPanel').hidden = true;
 
     // Reset any stale showcase/paused movement and camera state.
+    onFoot = false; walker.root.visible = false; document.body.classList.remove('on-foot');
     P.vx = 0; P.vz = 0; P.vf = 0; P.prevVf = 0;
     P.steer = 0; P.pitch = 0; P.roll = 0; P.yaw = 0; P.slip = 0;
     P.throttle = 0; P.brake = false;
