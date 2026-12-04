@@ -679,7 +679,6 @@
     if (garageFrame) cancelAnimationFrame(garageFrame);
     garageFrame = 0; running = garageWasRunning;
   }
-  $('garageBtn').addEventListener('click', openGarage);
   $('garageClose').addEventListener('click', () => closeGarage(false));
   $('garageChoose').addEventListener('click', () => closeGarage(true));
   $('garageModal').addEventListener('click', (e) => { if (e.target === $('garageModal')) closeGarage(false); });
