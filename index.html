@@ -323,6 +323,83 @@
     .locationChoice { min-height:66px; }
   }
 
+  /* DRIVE47 main menu redesign – cinematic, clean and responsive. */
+  #start {
+    align-items:center; justify-content:flex-start;
+    padding:clamp(22px,5vw,76px);
+    background:
+      linear-gradient(90deg,rgba(3,8,15,.94) 0%,rgba(3,8,15,.82) 31%,rgba(3,8,15,.35) 67%,rgba(3,8,15,.08) 100%),
+      linear-gradient(0deg,rgba(2,7,13,.42),transparent 48%);
+    isolation:isolate;
+  }
+  .startBackdrop { position:absolute; inset:0; pointer-events:none; overflow:hidden; z-index:-1; }
+  .startBackdrop:before {
+    content:""; position:absolute; inset:0;
+    background:radial-gradient(ellipse at 17% 50%,rgba(34,126,210,.18),transparent 43%),
+      linear-gradient(rgba(140,190,235,.035) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(140,190,235,.035) 1px,transparent 1px);
+    background-size:auto,48px 48px,48px 48px;
+    mask-image:linear-gradient(90deg,#000,transparent 82%);
+  }
+  .startCard {
+    position:relative; width:min(455px,46vw); max-height:94dvh; overflow-y:auto;
+    padding:clamp(25px,3.3vw,42px); gap:clamp(17px,2.2vh,25px);
+    border:1px solid rgba(153,205,255,.24); border-radius:24px;
+    background:linear-gradient(145deg,rgba(7,17,30,.91),rgba(4,10,19,.88));
+    box-shadow:0 35px 100px rgba(0,0,0,.58),inset 0 1px rgba(255,255,255,.1),0 0 65px rgba(35,127,210,.1);
+    backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
+    animation:menuCardIn .55s cubic-bezier(.2,.8,.2,1) both;
+  }
+  @keyframes menuCardIn { from { opacity:0; transform:translateY(18px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
+  .startCard > .stripe { height:3px; margin:-4px 0 2px; box-shadow:0 0 18px rgba(111,182,255,.28); }
+  .menuBrand { padding:3px 0 0; }
+  .menuBrand .eyebrow { font-size:9px; letter-spacing:.24em; color:#a9d8ff; }
+  .menuBrand h1 { margin:19px 0 10px; font-size:clamp(66px,8vw,94px); line-height:.82; letter-spacing:-.105em; }
+  .menuBrand h1 span { color:#83c6ff; -webkit-text-fill-color:#83c6ff; text-shadow:0 0 34px rgba(75,160,245,.5); }
+  .menuBrand .lead { font-size:10px; color:#d1dfed; letter-spacing:.22em; }
+  .menuRegion { margin-top:22px; padding-top:13px; border-top:1px solid rgba(255,255,255,.09); font-size:9px; letter-spacing:.18em; }
+  .menuScreen { gap:10px; }
+  .menuScreen h2 { font-size:clamp(23px,2.2vw,29px); margin:1px 0 8px; }
+  .menuPrimary,.menuSecondary,#go { min-height:56px; border-radius:13px; font-size:11px; letter-spacing:.16em; }
+  .menuPrimary { padding:0 19px; background:linear-gradient(105deg,#d5edff,#83c5ff 52%,#438fdb); border-color:rgba(218,241,255,.92); box-shadow:0 12px 30px rgba(35,126,218,.28),inset 0 1px rgba(255,255,255,.9); }
+  .menuPrimary span { font-size:27px; }
+  .menuSecondary { padding:0 19px; border-color:rgba(183,210,239,.2); background:linear-gradient(110deg,rgba(255,255,255,.085),rgba(255,255,255,.025)); }
+  .menuTag { padding-top:13px; border-top:1px solid rgba(255,255,255,.09); font-size:8px; letter-spacing:.18em; }
+  .locationChoice { min-height:74px; padding:14px 52px 14px 17px; border-radius:13px; }
+  .locationChoice span { font-size:13px; letter-spacing:.17em; }
+  .locationChoice small { font-size:10px; }
+  .locationChoice.selected { border-color:rgba(120,189,255,.9); background:linear-gradient(110deg,rgba(28,105,212,.34),rgba(28,105,212,.1)); box-shadow:inset 3px 0 #78bdff,0 8px 25px rgba(0,0,0,.18); }
+  #go { min-height:54px; background:linear-gradient(100deg,#287ed6,#174b91); }
+  #status { font-size:10px; }
+  .credit { font-size:9px; line-height:1.45; opacity:.78; }
+  @media(max-width:760px) {
+    #start { justify-content:center; padding:max(12px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom)); background:linear-gradient(90deg,rgba(3,8,15,.82),rgba(3,8,15,.68)); }
+    .startCard { width:min(440px,100%); max-height:95dvh; padding:clamp(18px,4vw,28px); gap:15px; border-radius:19px; }
+    .menuBrand h1 { font-size:clamp(54px,12vw,72px); margin:12px 0 8px; }
+    .menuRegion { margin-top:13px; padding-top:10px; font-size:8px; }
+    .menuPrimary,.menuSecondary,#go { min-height:49px; }
+    .locationChoice { min-height:61px; padding:10px 44px 10px 13px; }
+    .menuScreen { gap:8px; }
+    .menuTag { padding-top:9px; }
+  }
+  @media (hover:none) and (pointer:coarse) and (orientation:landscape) and (max-height:600px) {
+    #start { justify-content:flex-start; padding:8px 12px; }
+    .startCard { width:min(390px,48vw); max-height:96dvh; padding:13px 17px; gap:8px; border-radius:15px; }
+    .menuBrand h1 { font-size:44px; margin:7px 0 5px; }
+    .menuBrand .eyebrow { font-size:7px; }
+    .menuBrand .lead { font-size:8px; }
+    .menuRegion { margin-top:7px; padding-top:6px; font-size:7px; }
+    .menuScreen { gap:6px; }
+    .menuScreen h2 { font-size:19px; margin:0 0 3px; }
+    .menuPrimary,.menuSecondary,#go { min-height:37px; font-size:9px; }
+    .locationChoice { min-height:43px; padding:6px 38px 6px 10px; gap:1px; }
+    .locationChoice span { font-size:10px; }
+    .locationChoice small { font-size:8px; }
+    .menuBack { min-height:20px; }
+    .menuTag,.credit { font-size:7px; }
+    #status { min-height:10px; font-size:8px; }
+  }
+
   /* Touch drag on the open game view rotates the driving camera. */
   #gl { touch-action:none; }
   /* Mobile: Aussteigen-Schaltfläche muss trotz pointer-events:none am HUD bedienbar sein. */
