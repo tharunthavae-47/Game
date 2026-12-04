@@ -4,12 +4,13 @@
   const status = (t) => { $('status').textContent = t; };
 
   let renderer;
-  try { renderer = new T.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance' }); }
+  try { renderer = new T.WebGLRenderer({ canvas: $('gl'), antialias: true, powerPreference: 'high-performance' }); }
   catch (e) { status('Dein Browser unterstützt kein WebGL – bitte Hardwarebeschleunigung aktivieren.'); $('go').textContent = 'WebGL nicht verfügbar'; return; }
   const isGL2 = renderer.capabilities.isWebGL2;
   G.maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+  renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.setSize(innerWidth, innerHeight);
 
   const scene = new T.Scene();
@@ -22,10 +23,10 @@
   const pmrem = new T.PMREMGenerator(renderer);
   let envRT = null;
 
-  const hemi = new T.HemisphereLight(0xbcc8dc, 0x5e5040, 0.7); scene.add(hemi);
-  const sun = new T.DirectionalLight(0xffc18a, 3.5); sun.castShadow = true;
-  Object.assign(sun.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, near: 50, far: 2600 });
-  sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.5; sun.shadow.mapSize.set(2048, 2048);
+  const hemi = new T.HemisphereLight(0xc8d9f2, 0x51483d, 0.85); scene.add(hemi);
+  const sun = new T.DirectionalLight(0xffd2a1, 3.7); sun.castShadow = true;
+  Object.assign(sun.shadow.camera, { left: -150, right: 150, top: 150, bottom: -150, near: 1, far: 1800 });
+  sun.shadow.bias = -0.00008; sun.shadow.normalBias = 0.035; sun.shadow.mapSize.set(2048, 2048);
   scene.add(sun); scene.add(sun.target);
 
   const starGeo = new T.BufferGeometry(); { const p = []; for (let i = 0; i < 2500; i++) { const u = G.hash(i * 1.7) * 2 - 1, a = G.hash(i * 3.1) * Math.PI * 2, r = Math.sqrt(1 - u * u); if (u < 0.05) continue; p.push(Math.cos(a) * r * 30000, u * 30000, Math.sin(a) * r * 30000); } starGeo.setAttribute('position', new T.Float32BufferAttribute(p, 3)); }
@@ -49,12 +50,14 @@
   composer.addPass(grade);
   let smaa = null; if (!isGL2) { smaa = new A.SMAAPass(innerWidth, innerHeight); composer.addPass(smaa); }
 
-  const QUAL = [{ name: 'Ultra', pr: Math.min(devicePixelRatio, 2), sh: 4096, bloom: true }, { name: 'Hoch', pr: Math.min(devicePixelRatio, 1.25), sh: 2048, bloom: true }, { name: 'Leistung', pr: 1, sh: 1024, bloom: false }];
-  // DRIVE47 verwendet dauerhaft die feste Grafikqualität Hoch.
+  const isTouchDevice = matchMedia('(hover: none) and (pointer: coarse)').matches;
+  const QUAL = [{ name: 'Ultra', pr: Math.min(devicePixelRatio, 2), sh: 4096, bloom: true }, { name: 'Hoch', pr: Math.min(devicePixelRatio, isTouchDevice ? 1.25 : 1.6), sh: isTouchDevice ? 2048 : 4096, bloom: true }, { name: 'Leistung', pr: 1, sh: 1024, bloom: false }];
+  // DRIVE47 nutzt eine moderne, feste Hoch-Einstellung mit stärkerer Kantenglättung und schärferen Schatten.
   let qi = 1;
   function applyQuality() {
     const q = QUAL[qi]; renderer.setPixelRatio(q.pr); composer.setPixelRatio(q.pr); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
-    sun.shadow.mapSize.set(q.sh, q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    sun.shadow.mapSize.set(q.sh, q.sh); sun.shadow.camera.updateProjectionMatrix();
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     bloom.enabled = q.bloom; $('qual').textContent = q.name;
   }
 
