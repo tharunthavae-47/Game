@@ -140,14 +140,14 @@
       const speed = Math.hypot(P.vx, P.vz);
       if (speed > 1.2) { toast('Bitte zuerst anhalten'); return; }
       P.vx = P.vz = P.vf = P.prevVf = 0; P.throttle = 0; P.brake = false;
-      const sideDist = pc.spec.W * 0.5 + 1.8;
+      const sideDist = pc.spec.W * 0.5 + 2.4;
       const candidates = [
         [P.x - Math.sin(P.h)*sideDist, P.z + Math.cos(P.h)*sideDist],
         [P.x + Math.sin(P.h)*sideDist, P.z - Math.cos(P.h)*sideDist],
         [P.x - Math.cos(P.h)*sideDist, P.z - Math.sin(P.h)*sideDist],
         [P.x + Math.cos(P.h)*sideDist, P.z + Math.sin(P.h)*sideDist],
-        [P.x - Math.sin(P.h)*3.4, P.z + Math.cos(P.h)*3.4],
-        [P.x + Math.sin(P.h)*3.4, P.z - Math.cos(P.h)*3.4]
+        [P.x - Math.sin(P.h)*4.3, P.z + Math.cos(P.h)*4.3],
+        [P.x + Math.sin(P.h)*4.3, P.z - Math.cos(P.h)*4.3]
       ];
       const exitSpot = candidates.find(([x,z]) => G.cell(x,z) !== 0 && Math.abs(G.groundY(x,z)-G.groundY(P.x,P.z)) < 1.5);
       if (!exitSpot) { toast('Hier ist kein Platz zum Aussteigen'); return; }
@@ -176,7 +176,9 @@
     const nz = walker.z + Math.sin(walker.h) * forward * speed * dt;
     if (forward) {
       const oldY = G.groundY(walker.x, walker.z), nextY = G.groundY(nx, nz);
-      if (G.cell(nx,nz) !== 0 && Math.abs(nextY-oldY) < 1.15) { walker.x=nx; walker.z=nz; }
+      const clearOfCar = Math.hypot(nx-P.x,nz-P.z) > pc.spec.L*0.45 + 0.9;
+      const clearOfTraffic = traffic.every((car) => Math.hypot(nx-car.x,nz-car.z) > 2.2);
+      if (G.cell(nx,nz) !== 0 && Math.abs(nextY-oldY) < 1.15 && clearOfCar && clearOfTraffic) { walker.x=nx; walker.z=nz; }
     }
     walker.y += (G.groundY(walker.x,walker.z)+0.04-walker.y)*Math.min(1,dt*12);
     walker.root.position.set(walker.x,walker.y,walker.z); walker.root.rotation.y=-walker.h;
