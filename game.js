@@ -605,7 +605,22 @@
     const floor = new T.Mesh(new T.CircleGeometry(8, 64), new T.MeshStandardMaterial({ color: 0x182536, metalness: 0.25, roughness: 0.72 }));
     floor.rotation.x = -Math.PI / 2; floor.position.y = -0.025; garageScene.add(floor);
   }
+  function renderGarageChoices() {
+    const list = $('garageCars');
+    if (list.dataset.ready === 'true') return;
+    list.innerHTML = '';
+    G.CARS.forEach((spec, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'garageCar';
+      button.innerHTML = `<strong>${spec.name}</strong><span>${spec.info}</span>`;
+      button.addEventListener('click', () => showGarageCar(index));
+      list.appendChild(button);
+    });
+    list.dataset.ready = 'true';
+  }
   function showGarageCar(index) {
+    renderGarageChoices();
     garageChoiceIdx = index; ensureGaragePreview();
     if (garageModel) { garageScene.remove(garageModel); garageModel = null; }
     const spec = G.CARS[index];
@@ -625,6 +640,7 @@
     garageRenderer.setSize(w, h, false); garageCamera.aspect = w / h; garageCamera.updateProjectionMatrix();
     $('garageSelected').textContent = spec.name + ' · ' + spec.info;
     $('garageCounter').textContent = (index + 1) + ' / ' + G.CARS.length;
+    $('garageCars').querySelectorAll('.garageCar').forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
   }
   function renderGarage() {
     if ($('garageModal').hidden) { garageFrame = 0; return; }
@@ -680,11 +696,12 @@
     $('garageModal').hidden = true;
     if (garageFrame) cancelAnimationFrame(garageFrame);
     garageFrame = 0; running = garageWasRunning;
-    // If the garage was opened from the main menu, return to that menu.
+    // From the start menu, confirming a vehicle leads directly to map selection.
+    // Closing the garage without confirming returns to the main menu.
     if (!garageWasRunning) {
       $('start').hidden = false;
-      $('menuHome').hidden = false;
-      $('menuLocations').hidden = true;
+      $('menuHome').hidden = !applyChoice;
+      $('menuLocations').hidden = applyChoice;
       $('menuSettingsPanel').hidden = true;
     }
   }
