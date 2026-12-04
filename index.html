@@ -107,12 +107,13 @@
   .footMove button:nth-child(2) { grid-column:2; grid-row:1; }
   .footMove button:nth-child(3) { grid-column:3; grid-row:1; }
   .footMove button:nth-child(4) { grid-column:2; grid-row:2; }
+  .footTouch button { border:1px solid rgba(255,255,255,.3); color:#fff; font:700 13px Geist,sans-serif; touch-action:none; user-select:none; box-shadow:0 5px 18px rgba(0,0,0,.38); }
   .footTouch .pedal { pointer-events:auto; }
   #footInteract { position:fixed; z-index:9; right:18px; top:50%; transform:translateY(-50%); min-width:112px; min-height:52px; padding:10px 14px; border:1px solid rgba(255,255,255,.3); border-radius:14px; background:linear-gradient(145deg,#1c69d4,#163c70); color:#fff; font:700 12px Geist,sans-serif; letter-spacing:.05em; box-shadow:0 6px 20px rgba(0,0,0,.4); cursor:pointer; }
   #footInteract:active { filter:brightness(1.25); }
   .touch[hidden], .footTouch[hidden], #speedo[hidden] { display:none!important; }
   body.on-foot .touch { display:none!important; }
-  body.on-foot .footTouch { display:flex; }
+  body.on-foot .footTouch { display:none; }
   body.on-foot .help { display:none!important; }
   body.on-foot #weapon { display:none!important; }
   .touch { display: none; position: fixed; z-index: 5; inset: auto 0 max(12px, env(safe-area-inset-bottom)) 0; padding: 0 max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left)); align-items: flex-end; justify-content: space-between; pointer-events: none; }
@@ -149,7 +150,7 @@
   #rotateHint .rotateIcon { font-size: 58px; animation: rotatePhone 1.8s ease-in-out infinite; }
   @keyframes rotatePhone { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(90deg); } }
   @media (hover: none) and (pointer: coarse) {
-    .touch { display: flex; } .footTouch { display:flex; } #footInteract { display:block; } .cameraTouch { display: flex; } .help { display: none; }
+    .touch { display: flex; } body.on-foot .footTouch { display:flex; } #footInteract { display:block; } .cameraTouch { display: flex; } .help { display: none; }
     #miniWrap { width: 108px; height: 108px; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
     .tl { top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); min-width: 150px; padding: 8px 10px; }
     .tl #streetName { font-size: 15px; } .speedo { right: 12px; bottom: 112px; width: 145px; padding: 8px 10px; gap: 5px; }
