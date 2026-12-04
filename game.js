@@ -811,7 +811,6 @@
     $('menuHome').hidden = true;
     $('menuLocations').hidden = true;
     $('menuSettingsPanel').hidden = true;
-    $('garageModal').hidden = false; showGarageCar(carIdx);
     try {
       $('garageModal').hidden = false;
       showGarageCar(carIdx);
