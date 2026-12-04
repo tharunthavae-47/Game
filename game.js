@@ -734,7 +734,7 @@
       updateAudioAndGear(dt);
       updateCamera(dt, time); updateShadow();
     }
-    if (W) W.water.material.uniforms.time.value += dt * 0.5;
+    if (W) W.water.material.uniforms.time.value += dt * 0.82;
     grade.uniforms.uTime.value = time % 10;
     renderer.shadowMap.needsUpdate = true;
     composer.render();
