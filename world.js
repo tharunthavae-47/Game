@@ -503,11 +503,36 @@
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); return g;
     }
     const tr = (g, x, y, z) => { g.translate(x, y, z); return g; };
-    const pineG = mergeColored([[tr(new T.CylinderGeometry(0.14, 0.22, 3, 5), 0, 1.5, 0), 0x4a3424], [tr(new T.ConeGeometry(2.3, 4.6, 8), 0, 4.0, 0), 0x2b4527], [tr(new T.ConeGeometry(1.75, 3.9, 8), 0, 6.1, 0), 0x2f4c2a], [tr(new T.ConeGeometry(1.1, 3.1, 8), 0, 8.0, 0), 0x35552e]]);
-    const leafIco = new T.IcosahedronGeometry(2.6, 1); { const p = leafIco.attributes.position; for (let i = 0; i < p.count; i++) { const s = 0.85 + G.hash(i * 1.3) * 0.3; p.setXYZ(i, p.getX(i) * s, p.getY(i) * s * 0.9, p.getZ(i) * s); } leafIco.computeVertexNormals(); }
-    const leafG = mergeColored([[tr(new T.CylinderGeometry(0.16, 0.25, 3.4, 5), 0, 1.7, 0), 0x4d3a2a], [tr(leafIco, 0, 4.8, 0), 0x47652e], [tr(new T.IcosahedronGeometry(1.7, 1), 1.2, 5.8, 0.6), 0x4f7034]]);
-    const treeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
-    const treeChunks = new Map();
+    // Natural, layered silhouettes: irregular pine tiers and several overlapping
+    // deciduous crowns instead of a single low-poly ball.
+    const pineG = mergeColored([
+      [tr(new T.CylinderGeometry(0.13, 0.25, 8.8, 7), 0, 4.4, 0), 0x59412d],
+      [tr(new T.ConeGeometry(2.65, 4.0, 9, 2), 0, 3.0, 0), 0x29482a],
+      [tr(new T.ConeGeometry(2.25, 4.4, 9, 2), 0, 4.8, 0), 0x315331],
+      [tr(new T.ConeGeometry(1.75, 4.0, 9, 2), 0, 6.6, 0), 0x3a6037],
+      [tr(new T.ConeGeometry(1.2, 3.2, 8, 2), 0, 8.4, 0), 0x456b3b]
+    ]);
+    const makeCrown = (radius, seed) => {
+      const geo = new T.IcosahedronGeometry(radius, 1), p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) { const s = 0.82 + G.hash(seed + i * 1.37) * 0.34; p.setXYZ(i, p.getX(i) * s, p.getY(i) * s * 0.88, p.getZ(i) * s); }
+      geo.computeVertexNormals(); return geo;
+    };
+    const leafG = mergeColored([
+      [tr(new T.CylinderGeometry(0.17, 0.28, 4.1, 7), 0, 2.05, 0), 0x59412e],
+      [tr(makeCrown(2.65, 17), 0, 5.0, 0), 0x42632e],
+      [tr(makeCrown(1.95, 29), -1.55, 5.45, 0.45), 0x52763a],
+      [tr(makeCrown(1.85, 43), 1.45, 5.55, -0.5), 0x496d34],
+      [tr(makeCrown(1.55, 61), 0.15, 6.65, 1.15), 0x5b7d3e]
+    ]);
+    const bushG = mergeColored([
+      [tr(makeCrown(1.05, 101), 0, 0.8, 0), 0x416b32],
+      [tr(makeCrown(0.82, 117), -0.72, 0.62, 0.22), 0x527c39],
+      [tr(makeCrown(0.9, 131), 0.68, 0.66, -0.18), 0x477238],
+      [tr(makeCrown(0.68, 149), 0.05, 1.25, 0.58), 0x5c8240]
+    ]);
+    const treeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 });
+    const bushMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.98 });
+    const treeChunks = new Map(), bushChunks = new Map();
     const addTree = (x, z, kindT, s) => { const k = kindT + '|' + Math.floor(x / 600) + ',' + Math.floor(z / 600); if (!treeChunks.has(k)) treeChunks.set(k, []); treeChunks.get(k).push([x, G.groundY(x, z) - 0.2, z, s, G.hash(x * 0.37 + z)]); };
     const forestArea = D.forests.map((f) => { let a = 0; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) a += f[j] * f[i + 1] - f[i] * f[j + 1]; return Math.abs(a / 2); });
     const totalF = forestArea.reduce((a, b) => a + b, 0), density = Math.min(1 / 55, 9000 / Math.max(1, totalF));
@@ -528,11 +553,54 @@
       if (G.fbm(x * 0.0009, z * 0.0009) < 0.55) continue;
       addTree(x, z, 'p', 1.6 + G.hash(t) * 0.8); placed++;
     }
+    // Scatter understory shrubs and meadow tufts only on walkable green cells.
+    // They are instanced in batches to keep draw calls and mobile cost controlled.
+    const addBush = (x, z, s) => {
+      const k = Math.floor(x / 600) + ',' + Math.floor(z / 600);
+      if (!bushChunks.has(k)) bushChunks.set(k, []);
+      bushChunks.get(k).push([x, G.groundY(x, z) - 0.08, z, s, G.hash(x * 0.73 + z * 1.17)]);
+    };
+    const greenPolys = [...D.forests, ...D.parks];
+    let bushCount = 0, grassCount = 0;
+    const grassPoints = [];
+    for (let fi = 0; fi < greenPolys.length; fi++) {
+      const poly = greenPolys[fi];
+      let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+      for (let j = 0; j < poly.length; j += 2) { minX = Math.min(minX, poly[j]); maxX = Math.max(maxX, poly[j]); minZ = Math.min(minZ, poly[j + 1]); maxZ = Math.max(maxZ, poly[j + 1]); }
+      const area = Math.max(1, (maxX - minX) * (maxZ - minZ));
+      const attempts = Math.min(9000, Math.max(160, Math.round(area / 13)));
+      for (let j = 0; j < attempts && (bushCount < 2600 || grassCount < 7800); j++) {
+        const seed = fi * 193.7 + j * 7.13;
+        const x = minX + G.hash(seed + 1.7) * (maxX - minX), z = minZ + G.hash(seed + 8.9) * (maxZ - minZ);
+        if (!pip(x, z, poly) || G.cell(x, z) !== 1) continue;
+        const h = G.hash(seed + 17.3);
+        if (h < 0.24 && bushCount < 2600) { addBush(x, z, 0.65 + G.hash(seed + 29) * 0.75); bushCount++; }
+        if (h > 0.18 && grassCount < 7800 && G.hash(seed + 37) > 0.35) { grassPoints.push([x, G.groundY(x, z) - 0.02, z, 0.65 + G.hash(seed + 41) * 0.8, G.hash(seed + 53)]); grassCount++; }
+      }
+    }
     const m4 = new T.Matrix4(), q4 = new T.Quaternion(), s4 = new T.Vector3(), p4 = new T.Vector3(), yAx = new T.Vector3(0, 1, 0), tc = new T.Color();
     for (const [k, list] of treeChunks) {
       const im = new T.InstancedMesh(k[0] === 'p' ? pineG : leafG, treeMat, list.length);
-      list.forEach((t, i) => { q4.setFromAxisAngle(yAx, t[4] * 6.28); s4.set(t[3], t[3] * (0.9 + t[4] * 0.3), t[3]); p4.set(t[0], t[1], t[2]); m4.compose(p4, q4, s4); im.setMatrixAt(i, m4); tc.setHSL(0.25 + t[4] * 0.06, 0.25, 0.75 + t[4] * 0.3); im.setColorAt(i, tc); });
+      list.forEach((t, i) => { q4.setFromAxisAngle(yAx, t[4] * 6.28); s4.set(t[3], t[3] * (0.9 + t[4] * 0.3), t[3]); p4.set(t[0], t[1], t[2]); m4.compose(p4, q4, s4); im.setMatrixAt(i, m4); tc.setHSL(0.25 + t[4] * 0.06, 0.38, 0.68 + t[4] * 0.2); im.setColorAt(i, tc); });
       im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); treeGroup.add(im);
+    }
+    for (const list of bushChunks.values()) {
+      const im = new T.InstancedMesh(bushG, bushMat, list.length);
+      list.forEach((t, i) => { q4.setFromAxisAngle(yAx, t[4] * 6.28); s4.set(t[3], t[3] * (0.82 + t[4] * 0.22), t[3]); p4.set(t[0], t[1], t[2]); m4.compose(p4, q4, s4); im.setMatrixAt(i, m4); tc.setHSL(0.25 + t[4] * 0.045, 0.42, 0.62 + t[4] * 0.18); im.setColorAt(i, tc); });
+      im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); treeGroup.add(im);
+    }
+    const grassBlade = (angle, x, z) => { const g = new T.PlaneGeometry(0.18, 0.82, 1, 2); g.translate(0, 0.41, 0); g.rotateY(angle); g.translate(x, 0, z); return g; };
+    const grassGeo = mergeColored([
+      [grassBlade(0, 0, 0), 0x527d35],
+      [grassBlade(1.05, 0.04, 0.02), 0x6b9141],
+      [grassBlade(2.1, -0.04, -0.02), 0x78984a],
+      [grassBlade(3.15, 0.01, -0.04), 0x456d31]
+    ]);
+    const grassMat = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 });
+    if (grassPoints.length) {
+      const grass = new T.InstancedMesh(grassGeo, grassMat, grassPoints.length);
+      grassPoints.forEach((t, i) => { q4.setFromAxisAngle(yAx, t[4] * 6.28); s4.set(t[3], t[3], t[3]); p4.set(t[0], t[1], t[2]); m4.compose(p4, q4, s4); grass.setMatrixAt(i, m4); tc.setHSL(0.25 + t[4] * 0.05, 0.48, 0.58 + t[4] * 0.2); grass.setColorAt(i, tc); });
+      grass.castShadow = false; grass.receiveShadow = false; grass.computeBoundingSphere(); treeGroup.add(grass);
     }
 
     {
