@@ -103,6 +103,82 @@
     if (pc.turret) { pc.turret.rotation.y = GUN.yaw; GUN.ui = ''; }
   }
 
+  // Begehbarer Charakter für den Fussgängermodus.
+  const walker = { x: 0, z: 0, y: 0, h: 0, speed: 0, root: new T.Group(), legs: [], arms: [] };
+  {
+    const skin = new T.MeshStandardMaterial({ color: 0xc9916e, roughness: 0.82 });
+    const jacket = new T.MeshStandardMaterial({ color: 0x263f5b, roughness: 0.76 });
+    const pants = new T.MeshStandardMaterial({ color: 0x202a35, roughness: 0.9 });
+    const shoes = new T.MeshStandardMaterial({ color: 0x15191e, roughness: 0.82 });
+    const sphere = (r, x, y, z, material) => { const m = new T.Mesh(new T.SphereGeometry(r, 16, 12), material); m.position.set(x,y,z); m.castShadow = true; walker.root.add(m); return m; };
+    const limb = (r1, r2, len, x, y, material) => {
+      const pivot = new T.Group(); pivot.position.set(x,y,0); walker.root.add(pivot);
+      const m = new T.Mesh(new T.CylinderGeometry(r2,r1,len,10), material); m.position.y = -len/2; m.castShadow = true; pivot.add(m); return pivot;
+    };
+    const torso = new T.Mesh(new T.CapsuleGeometry(0.32,0.55,5,10), jacket); torso.position.y=1.25; torso.castShadow=true; walker.root.add(torso);
+    sphere(0.22,0,1.91,0,skin);
+    const hair = sphere(0.225,0,2.04,0,new T.MeshStandardMaterial({color:0x24201e,roughness:0.95}));
+    hair.scale.set(1,0.55,1);
+    walker.legs.push(limb(0.12,0.105,0.76,-0.16,0.88,pants),limb(0.12,0.105,0.76,0.16,0.88,pants));
+    walker.arms.push(limb(0.105,0.085,0.68,-0.39,1.52,jacket),limb(0.105,0.085,0.68,0.39,1.52,jacket));
+    for (const x of [-0.16,0.16]) { const shoe = new T.Mesh(new T.BoxGeometry(0.22,0.12,0.34), shoes); shoe.position.set(x,0.08,0.08); shoe.castShadow=true; walker.root.add(shoe); }
+    scene.add(walker.root); walker.root.visible = false;
+  }
+  let onFoot = false;
+  function updateInteractUI() {
+    $('speedo').hidden = onFoot;
+    $('touch').hidden = onFoot;
+    $('footTouch').hidden = !onFoot;
+    $('footInteract').textContent = onFoot ? 'EINSTEIGEN' : 'AUSSTEIGEN';
+    $('cameraBtn').hidden = onFoot;
+    $('weapon').hidden = onFoot || !pc.turret;
+    document.body.classList.toggle('on-foot', onFoot);
+  }
+  function toggleOnFoot() {
+    if (!running || !$('pauseModal').hidden || !$('garageModal').hidden) return;
+    if (!onFoot) {
+      const speed = Math.hypot(P.vx, P.vz);
+      if (speed > 1.2) { toast('Bitte zuerst anhalten'); return; }
+      P.vx = P.vz = P.vf = P.prevVf = 0; P.throttle = 0; P.brake = false;
+      const side = 1;
+      walker.x = P.x - Math.sin(P.h) * (pc.spec.W * 0.5 + 1.5) * side;
+      walker.z = P.z + Math.cos(P.h) * (pc.spec.W * 0.5 + 1.5) * side;
+      if (G.cell(walker.x, walker.z) === 0) { walker.x = P.x + Math.sin(P.h) * (pc.spec.W * 0.5 + 1.5); walker.z = P.z - Math.cos(P.h) * (pc.spec.W * 0.5 + 1.5); }
+      walker.y = G.groundY(walker.x, walker.z) + 0.04; walker.h = P.h;
+      walker.root.position.set(walker.x, walker.y, walker.z); walker.root.rotation.y = -walker.h; walker.root.visible = true;
+      pc.root.visible = true; onFoot = true;
+      toast('Du bist ausgestiegen', 'Fussgängermodus');
+    } else {
+      const d = Math.hypot(walker.x - P.x, walker.z - P.z);
+      if (d > 7) { toast('Geh näher an dein Fahrzeug'); return; }
+      onFoot = false; walker.root.visible = false;
+      P.vx = P.vz = P.vf = P.prevVf = 0; P.y = roadGroundY(P.x, P.z) + 0.13;
+      camYaw = P.h; toast('Du bist eingestiegen', 'Fahrzeug');
+    }
+    updateInteractUI();
+    releaseAllTouchKeys();
+  }
+  $('footInteract').addEventListener('click', toggleOnFoot);
+  function updateWalker(dt) {
+    const turn = (k('KeyD','ArrowRight') ? 1 : 0) - (k('KeyA','ArrowLeft') ? 1 : 0);
+    walker.h += turn * 2.35 * dt;
+    const forward = (k('KeyW','ArrowUp') ? 1 : 0) - (k('KeyS','ArrowDown') ? 1 : 0);
+    const speed = k('ShiftLeft','ShiftRight') ? 8.2 : 4.8;
+    const nx = walker.x + Math.cos(walker.h) * forward * speed * dt;
+    const nz = walker.z + Math.sin(walker.h) * forward * speed * dt;
+    if (forward) {
+      const oldY = G.groundY(walker.x, walker.z), nextY = G.groundY(nx, nz);
+      if (G.cell(nx,nz) !== 0 && Math.abs(nextY-oldY) < 1.15) { walker.x=nx; walker.z=nz; }
+    }
+    walker.y += (G.groundY(walker.x,walker.z)+0.04-walker.y)*Math.min(1,dt*12);
+    walker.root.position.set(walker.x,walker.y,walker.z); walker.root.rotation.y=-walker.h;
+    const moving = Math.abs(forward) > 0 && Math.abs(walker.speed) < speed * 0.2;
+    const swing = moving ? Math.sin(performance.now()*0.009) * 0.62 * forward : 0;
+    walker.legs[0].rotation.x=swing; walker.legs[1].rotation.x=-swing;
+    walker.arms[0].rotation.x=-swing*0.72; walker.arms[1].rotation.x=swing*0.72;
+    walker.speed = forward * speed;
+  }
+
   const traffic = [];
   const TCOL = [0xe6e6e4, 0x1a1c20, 0x7c8087, 0x2b3f6b, 0x8a1c1c, 0xb9b3a6, 0x395a3f, 0x4a4f56];
   function spawnAI(c) {
@@ -171,6 +247,8 @@
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
     if (keys[e.code]) return; keys[e.code] = true;
     if (!running) return;
+    if (e.code === 'KeyE') { toggleOnFoot(); return; }
+    if (onFoot) return;
     if (e.code === 'KeyC') cycleCamera();
     if (e.code === 'KeyM') toggleMap();
     if (e.code === 'KeyR') resetToRoad();
@@ -431,6 +509,14 @@
     // The paused/menu camera applies a desktop view offset. Clear it whenever
     // gameplay resumes so the follow camera frames every selected car centrally.
     camera.clearViewOffset();
+    if (onFoot) {
+      const targetX = walker.x - Math.cos(walker.h) * 5.2;
+      const targetZ = walker.z - Math.sin(walker.h) * 5.2;
+      camPos.set(targetX, Math.max(walker.y + 2.7, G.groundY(targetX,targetZ) + 1.7), targetZ);
+      camera.position.lerp(camPos, 1 - Math.exp(-dt * 7));
+      look.set(walker.x + Math.cos(walker.h) * 1.2, walker.y + 1.35, walker.z + Math.sin(walker.h) * 1.2);
+      camera.lookAt(look); camera.fov += (62-camera.fov)*Math.min(1,dt*3); camera.updateProjectionMatrix(); return;
+    }
     if (camMode === 1) {
       const eye = S.eye || [0.15, S.cab.roof[3][1] - 0.18, 0];
       pc.root.localToWorld(tmpV.set(eye[0], eye[1], eye[2])); camera.position.copy(tmpV);
@@ -578,7 +664,7 @@
   let lastStreet = -2, hudT = 0;
   function updateHUD(dt) {
     hudT -= dt; if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.remove('show'); }
-    const kmh = Math.round(Math.abs(P.vf) * 3.6);
+    const kmh = onFoot ? Math.round(Math.abs(walker.speed) * 3.6) : Math.round(Math.abs(P.vf) * 3.6);
     $('kmh').textContent = kmh; $('gear').textContent = gear < 0 ? 'R' : kmh < 1 && !P.throttle ? 'N' : String(gear);
     const red = pc.spec.redline || 7300;
     $('rpmFill').style.transform = `scaleX(${(rpm / red).toFixed(3)})`;
@@ -760,8 +846,12 @@
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, clock.getDelta()); time += dt;
     if (pc) {
-      if (running) { physics(dt); for (const c of traffic) updateAI(c, dt); updateGun(dt); updateHUD(dt); }
-      else { pc.root.position.set(P.x, P.y, P.z); pc.root.rotation.y = -P.h; }
+      if (running) {
+        if (onFoot) updateWalker(dt);
+        else { physics(dt); updateGun(dt); }
+        for (const c of traffic) updateAI(c, dt);
+        updateHUD(dt);
+      } else { pc.root.position.set(P.x, P.y, P.z); pc.root.rotation.y = -P.h; }
       updateAudioAndGear(dt);
       updateCamera(dt, time); updateShadow();
     }
