@@ -209,9 +209,41 @@
       world.add(water); out.water = water;
     }
 
-    const asph = G.antiTile(new T.MeshStandardMaterial({ name: 'asph', map: G.tex('asphalt.jpg'), roughness: 0.88, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
-    const side = G.antiTile(new T.MeshStandardMaterial({ name: 'side', map: G.tex('sidewalk.jpg'), roughness: 0.9, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
-    const cobble = G.antiTile(new T.MeshStandardMaterial({ name: 'cobble', map: G.tex('cobble.jpg'), roughness: 0.85, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+    // Procedural micro-relief adds fine grain without changing road geometry or terrain heights.
+    const makeSurfaceBump = (seed, contrast = 1) => {
+      const size = 256, canvas = G.canvas(size, size), ctx = canvas.getContext('2d');
+      const img = ctx.createImageData(size, size);
+      let state = seed >>> 0;
+      for (let i = 0; i < size * size; i++) {
+        state = (state * 1664525 + 1013904223) >>> 0;
+        const grain = 112 + ((state >>> 24) - 128) * contrast * 0.72;
+        const v = G.clamp(grain, 0, 255), p = i * 4;
+        img.data[p] = img.data[p + 1] = img.data[p + 2] = v; img.data[p + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      const tex = new T.CanvasTexture(canvas);
+      tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(4, 4);
+      tex.generateMipmaps = true; tex.minFilter = T.LinearMipmapLinearFilter;
+      tex.magFilter = T.LinearFilter; tex.anisotropy = G.maxAniso || 8;
+      return tex;
+    };
+    const asphaltBump = makeSurfaceBump(417, 1.15);
+    const concreteBump = makeSurfaceBump(913, 0.72);
+    const asph = G.antiTile(new T.MeshStandardMaterial({
+      name: 'asph', map: G.tex('asphalt.jpg'), bumpMap: asphaltBump, bumpScale: 0.075,
+      roughness: 0.94, metalness: 0.015, vertexColors: true,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4
+    }));
+    const side = G.antiTile(new T.MeshStandardMaterial({
+      name: 'side', map: G.tex('sidewalk.jpg'), bumpMap: concreteBump, bumpScale: 0.045,
+      roughness: 0.91, metalness: 0, vertexColors: true,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2
+    }));
+    const cobble = G.antiTile(new T.MeshStandardMaterial({
+      name: 'cobble', map: G.tex('cobble.jpg'), bumpMap: concreteBump, bumpScale: 0.09,
+      roughness: 0.88, metalness: 0, vertexColors: true,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4
+    }));
     const wood = new T.MeshStandardMaterial({ color: 0x6b4a2e, roughness: 0.85, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     const mark = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
     const roadMats = { asph, side, cobble, wood, mark };
