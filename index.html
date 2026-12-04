@@ -665,6 +665,21 @@
     }
   }, 20000);
 </script>
+<script>
+  // Menüs reagieren sofort, auch während die 3D-Engine noch geladen wird.
+  window.__drive47PendingMenu = null;
+  function requestDrive47Menu(mode) {
+    if (typeof window.DRIVE47_OPEN_GARAGE === 'function') {
+      window.DRIVE47_OPEN_GARAGE(mode);
+      return;
+    }
+    window.__drive47PendingMenu = mode;
+    const status = document.getElementById('status');
+    if (status) status.textContent = '3D-Engine wird geladen – ' + (mode === 'select' ? 'Fahrzeugauswahl' : 'Garage') + ' wird vorbereitet …';
+  }
+  document.getElementById('menuPlay')?.addEventListener('click', () => requestDrive47Menu('select'));
+  document.getElementById('menuGarage')?.addEventListener('click', () => requestDrive47Menu('browse'));
+</script>
 <script src="./lib.js"></script>
 <script src="./car.js"></script>
 <script src="./world.js"></script>
