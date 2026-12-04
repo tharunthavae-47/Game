@@ -792,9 +792,30 @@
         try { await screen.orientation.lock('landscape'); } catch (_) { /* User can rotate manually. */ }
       }
     }
+    // Always leave the showroom/menu state cleanly before entering gameplay.
+    // This also covers starting after visiting the garage from the main menu.
+    if (!$('garageModal').hidden) closeGarage(true);
+    if (garageFrame) cancelAnimationFrame(garageFrame);
+    garageFrame = 0;
+    $('garageModal').hidden = true;
+    $('menuHome').hidden = true;
+    $('menuLocations').hidden = true;
+    $('menuSettingsPanel').hidden = true;
+
+    // Reset any stale showcase/paused movement and camera state.
+    P.vx = 0; P.vz = 0; P.vf = 0; P.prevVf = 0;
+    P.steer = 0; P.pitch = 0; P.roll = 0; P.yaw = 0; P.slip = 0;
+    P.throttle = 0; P.brake = false;
+    camMode = 0; camYaw = P.h;
+    if (pc) { pc.root.position.set(P.x, P.y, P.z); pc.root.rotation.y = -P.h; }
+
     document.body.classList.add('game-active');
-    $('start').hidden = true; $('hud').hidden = false; running = true; camera.fov = 62; camera.clearViewOffset();
+    $('start').hidden = true; $('hud').hidden = false;
+    camera.clearViewOffset(); camera.fov = 62; camera.updateProjectionMatrix();
     camera.position.set(P.x - Math.cos(P.h) * 8, P.y + 3, P.z - Math.sin(P.h) * 8);
+    camera.lookAt(P.x, P.y + 1.1, P.z);
+    camPos.set(P.x - Math.cos(P.h) * (6.4 + G.CARS[carIdx].L * 0.1), P.y + 2, P.z - Math.sin(P.h) * (6.4 + G.CARS[carIdx].L * 0.1));
+    running = true;
     toast('Willkommen in Luzern', G.CARS[carIdx].name);
   });
 });
