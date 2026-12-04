@@ -743,6 +743,38 @@
   $('menuSettings').addEventListener('click', () => { $('menuHome').hidden = true; $('menuSettingsPanel').hidden = false; });
   $('locationBack').addEventListener('click', () => { $('menuLocations').hidden = true; $('menuHome').hidden = false; });
   $('settingsBack').addEventListener('click', () => { $('menuSettingsPanel').hidden = true; $('menuHome').hidden = false; });
+  let pauseWasRunning = false;
+  function openPause() {
+    if (!running || !$('pauseModal').hidden || !$('garageModal').hidden) return;
+    pauseWasRunning = true; running = false; releaseAllTouchKeys();
+    $('pauseModal').hidden = false;
+  }
+  function closePause() {
+    if ($('pauseModal').hidden) return;
+    $('pauseModal').hidden = true; running = pauseWasRunning; pauseWasRunning = false;
+  }
+  function backToMainMenu() {
+    $('pauseModal').hidden = true; pauseWasRunning = false; running = false;
+    for (const code in keys) keys[code] = false;
+    releaseAllTouchKeys();
+    if (!$('bigmap').hidden) toggleMap();
+    P.vx = 0; P.vz = 0; P.vf = 0; P.throttle = 0; P.brake = false;
+    const spawn = W.spawns[selectedStart] || W.spawn;
+    P.x = spawn.x; P.z = spawn.z; P.h = spawn.h; P.y = G.groundY(P.x, P.z) + 0.13; camYaw = P.h;
+    if (pc) { pc.root.position.set(P.x, P.y, P.z); pc.root.rotation.y = -P.h; }
+    document.body.classList.remove('game-active');
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    $('hud').hidden = true; $('start').hidden = false;
+    $('menuHome').hidden = true; $('menuSettingsPanel').hidden = true; $('menuLocations').hidden = false;
+  }
+  $('menuBtn').addEventListener('click', openPause);
+  $('pauseResume').addEventListener('click', closePause);
+  $('pauseGarage').addEventListener('click', () => { closePause(); openGarage(); });
+  $('pauseMain').addEventListener('click', backToMainMenu);
+  addEventListener('keydown', (e) => {
+    if (e.code !== 'Escape' || !$('garageModal').hidden) return;
+    if (!$('pauseModal').hidden) closePause(); else openPause();
+  });
   $('go').addEventListener('click', async () => {
     initAudio(); if (AU && AU.ctx.state === 'suspended') AU.ctx.resume();
     const isMobile = matchMedia('(hover: none) and (pointer: coarse)').matches;
