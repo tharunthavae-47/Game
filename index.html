@@ -87,7 +87,7 @@
   #garageChoose { min-height: 46px; border: 0; border-radius: 11px; background: linear-gradient(90deg,#1c69d4,#2854a6); color: white; font: 700 15px Geist,sans-serif; cursor: pointer; }
   @keyframes garageEnter { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
   .garagePanel { animation: garageEnter .28s ease-out both; }
-  @media (hover:none) and (pointer:coarse) { #garageBtn { top: 112px; left: max(10px,env(safe-area-inset-left)); padding: 8px 11px; } .garagePanel { padding: 12px; gap: 9px; } #garageStage { height: clamp(150px,30vh,220px); } #garageCars { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+  @media (hover:none) and (pointer:coarse) { .garagePanel { padding: 12px; gap: 9px; } #garageStage { height: clamp(150px,30vh,220px); } #garageCars { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 
   @media (hover: none) and (pointer: coarse) { #bigmap { padding: 4px; } #bigmapCanvas { border-radius: 4px; } }
   .cameraTouch { display: none; position: fixed; z-index: 7; right: max(14px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); min-width: 76px; min-height: 58px; padding: 8px 10px; border: 1px solid rgba(255,255,255,.34); border-radius: 15px; background: linear-gradient(145deg, rgba(35,57,82,.96), rgba(10,18,30,.97)); color: #fff; box-shadow: 0 5px 18px rgba(0,0,0,.42), inset 0 1px rgba(255,255,255,.16); font: 700 11px Geist,sans-serif; letter-spacing: .06em; flex-direction: column; align-items: center; justify-content: center; gap: 3px; pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
