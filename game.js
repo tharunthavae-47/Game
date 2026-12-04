@@ -237,7 +237,7 @@
     for (const w of c.car.wheels) w.spin.rotation.z -= (c.speed * dt) / c.spec.R;
     const d2 = Math.hypot(P.x - x, P.z - z);
     const hitR = pc ? Math.max(2.6, pc.spec.L * 0.45) : 2.6;
-    if (d2 < hitR && pc) {
+    if (d2 < hitR && pc && !onFoot) {
       const nx = (P.x - x) / (d2 || 1), nz = (P.z - z) / (d2 || 1);
       P.x = x + nx * hitR; P.z = z + nz * hitR;
       const bounce = pc.spec.phys.heavy ? 1.05 : 1.4;
@@ -613,17 +613,17 @@
 
   const mini = $('mini'), mctx = mini.getContext('2d');
   function drawMini() {
-    const S = mini.width, MS = W.MS, cx = S / 2;
+    const S = mini.width, MS = W.MS, cx = S / 2, px0 = onFoot ? walker.x : P.x, pz0 = onFoot ? walker.z : P.z, ph = onFoot ? walker.h : P.h;
     mctx.save(); mctx.clearRect(0, 0, S, S); mctx.beginPath(); mctx.arc(cx, cx, cx - 2, 0, 7); mctx.clip();
     mctx.fillStyle = '#7fb3d5'; mctx.fillRect(0, 0, S, S);
-    mctx.translate(cx, cx); mctx.rotate(-Math.PI / 2 - P.h); mctx.scale(0.52, 0.52);
-    mctx.drawImage(W.minimap, -(P.x - W.CB.x0) * MS, -(P.z - W.CB.z0) * MS);
-    const dot = (x, z, col, r) => { mctx.fillStyle = col; mctx.beginPath(); mctx.arc((x - P.x) * MS, (z - P.z) * MS, r, 0, 7); mctx.fill(); };
+    mctx.translate(cx, cx); mctx.rotate(-Math.PI / 2 - ph); mctx.scale(0.52, 0.52);
+    mctx.drawImage(W.minimap, -(px0 - W.CB.x0) * MS, -(pz0 - W.CB.z0) * MS);
+    const dot = (x, z, col, r) => { mctx.fillStyle = col; mctx.beginPath(); mctx.arc((x - px0) * MS, (z - pz0) * MS, r, 0, 7); mctx.fill(); };
     for (const c of traffic) dot(c.x, c.z, '#3d4148', 2.2);
     for (const p of G.poiList) dot(p.x, p.z, p.found ? '#ffffff' : '#1c69d4', 3.2);
     mctx.restore();
     mctx.fillStyle = '#e4002b'; mctx.beginPath(); mctx.moveTo(cx, cx - 8); mctx.lineTo(cx + 5.5, cx + 6); mctx.lineTo(cx, cx + 3); mctx.lineTo(cx - 5.5, cx + 6); mctx.closePath(); mctx.fill();
-    mctx.save(); mctx.translate(cx, cx); mctx.rotate(-Math.PI / 2 - P.h); mctx.fillStyle = '#fff'; mctx.font = '600 11px Geist, sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.translate(0, -(cx - 13)); mctx.rotate(Math.PI / 2 + P.h); mctx.fillText('N', 0, 0); mctx.restore();
+    mctx.save(); mctx.translate(cx, cx); mctx.rotate(-Math.PI / 2 - ph); mctx.fillStyle = '#fff'; mctx.font = '600 11px Geist, sans-serif'; mctx.textAlign = 'center'; mctx.textBaseline = 'middle'; mctx.translate(0, -(cx - 13)); mctx.rotate(Math.PI / 2 + ph); mctx.fillText('N', 0, 0); mctx.restore();
   }
   let bigMapZoom = 1, bigMapPinching = false, bigMapStartDistance = 0, bigMapStartZoom = 1, suppressMapClickUntil = 0;
   const bigMapCanvas = $('bigmapCanvas');
@@ -659,7 +659,7 @@
     const m = (wx, wz) => [(wx - W.CB.x0) * W.MS * s, (wz - W.CB.z0) * W.MS * s];
     x.font = '600 12px Geist, sans-serif';
     for (const p of G.poiList) { const [px, py] = m(p.x, p.z); x.fillStyle = p.found ? '#fff' : '#1c69d4'; x.strokeStyle = '#0b1220'; x.lineWidth = 2; x.beginPath(); x.arc(px, py, 5, 0, 7); x.fill(); x.stroke(); x.fillStyle = '#0b1220'; x.fillText(p.name, px + 8, py + 4); }
-    const [px, py] = m(P.x, P.z); x.save(); x.translate(px, py); x.rotate(P.h + Math.PI / 2); x.fillStyle = '#e4002b'; x.beginPath(); x.moveTo(0, -10); x.lineTo(7, 8); x.lineTo(0, 4); x.lineTo(-7, 8); x.closePath(); x.fill(); x.restore();
+    const [px, py] = m(onFoot ? walker.x : P.x, onFoot ? walker.z : P.z); x.save(); x.translate(px, py); x.rotate((onFoot ? walker.h : P.h) + Math.PI / 2); x.fillStyle = '#e4002b'; x.beginPath(); x.moveTo(0, -10); x.lineTo(7, 8); x.lineTo(0, 4); x.lineTo(-7, 8); x.closePath(); x.fill(); x.restore();
   }
   $('miniWrap').addEventListener('click', toggleMap);
   $('bigmap').addEventListener('click', () => {
@@ -680,13 +680,14 @@
     if (hudT <= 0) {
       hudT = 0.25;
       let best = -1, bd = 18 * 18;
-      const cx = Math.floor(P.x / W.SC), cz = Math.floor(P.z / W.SC);
+      const hx = onFoot ? walker.x : P.x, hz = onFoot ? walker.z : P.z;
+      const cx = Math.floor(hx / W.SC), cz = Math.floor(hz / W.SC);
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (const s of W.segs.get(cx + dx + ',' + (cz + dz)) || []) {
-        const vx = s[2] - s[0], vz = s[3] - s[1], l2 = vx * vx + vz * vz || 1, t = G.clamp(((P.x - s[0]) * vx + (P.z - s[1]) * vz) / l2, 0, 1);
-        const d = (s[0] + vx * t - P.x) ** 2 + (s[1] + vz * t - P.z) ** 2; if (d < bd) { bd = d; best = s[4]; }
+        const vx = s[2] - s[0], vz = s[3] - s[1], l2 = vx * vx + vz * vz || 1, t = G.clamp(((hx - s[0]) * vx + (hz - s[1]) * vz) / l2, 0, 1);
+        const d = (s[0] + vx * t - hx) ** 2 + (s[1] + vz * t - hz) ** 2; if (d < bd) { bd = d; best = s[4]; }
       }
       if (best !== lastStreet) { lastStreet = best; $('streetName').textContent = best >= 0 ? D.names[best] : 'Luzern'; }
-      for (const p of G.poiList) if (!p.found && Math.hypot(p.x - P.x, p.z - P.z) < 55) { p.found = true; toast(p.name, 'Entdeckt'); }
+      for (const p of G.poiList) if (!p.found && Math.hypot(p.x - hx, p.z - hz) < 55) { p.found = true; toast(p.name, 'Entdeckt'); }
       $('found').textContent = `Entdeckt: ${G.poiList.filter((p) => p.found).length} / ${G.poiList.length}`;
       drawMini();
     }
