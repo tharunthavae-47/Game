@@ -312,6 +312,40 @@
       const bridgeMinY = flag === 1 ? Math.min(...subdiv(pts, 2.5).map((p) => G.groundY(p[0], p[1]))) : 0;
       const deckLift = flag === 1 ? Math.max(1.5, 1.8 - bridgeMinY) : 0;
       const sp = subdiv(pts, 2.5);
+      // Smooth the sampled terrain profile and cap longitudinal road grade at 6.5%.
+      // This prevents DEM spikes from creating roads that are visually or physically
+      // too steep to drive while retaining the broad elevation of the route.
+      const roadProfile = sp.map((p) => G.groundY(p[0], p[1]) + 0.19);
+      for (let pass = 0; pass < 3; pass++) {
+        const next = roadProfile.slice();
+        for (let i = 1; i < roadProfile.length - 1; i++) {
+          next[i] = roadProfile[i] * 0.5 + (roadProfile[i - 1] + roadProfile[i + 1]) * 0.25;
+        }
+        for (let i = 0; i < roadProfile.length; i++) roadProfile[i] = next[i];
+      }
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 1; i < roadProfile.length; i++) {
+          const d = Math.hypot(sp[i][0] - sp[i - 1][0], sp[i][1] - sp[i - 1][1]);
+          const maxDelta = d * 0.065;
+          roadProfile[i] = G.clamp(roadProfile[i], roadProfile[i - 1] - maxDelta, roadProfile[i - 1] + maxDelta);
+        }
+        for (let i = roadProfile.length - 2; i >= 0; i--) {
+          const d = Math.hypot(sp[i + 1][0] - sp[i][0], sp[i + 1][1] - sp[i][1]);
+          const maxDelta = d * 0.065;
+          roadProfile[i] = G.clamp(roadProfile[i], roadProfile[i + 1] - maxDelta, roadProfile[i + 1] + maxDelta);
+        }
+      }
+      const roadHeightAt = (x, z, extra = 0) => {
+        let best = Infinity, height = G.groundY(x, z) + 0.19;
+        for (let i = 0; i < sp.length - 1; i++) {
+          const a = sp[i], b = sp[i + 1], dx = b[0] - a[0], dz = b[1] - a[1];
+          const len2 = dx * dx + dz * dz || 1;
+          const t = G.clamp(((x - a[0]) * dx + (z - a[1]) * dz) / len2, 0, 1);
+          const px = a[0] + dx * t, pz = a[1] + dz * t, d2 = (x - px) ** 2 + (z - pz) ** 2;
+          if (d2 < best) { best = d2; height = roadProfile[i] + (roadProfile[i + 1] - roadProfile[i]) * t; }
+        }
+        return height + extra;
+      };
       const old = Math.hypot(pts[0][0] - OT[0], pts[0][1] - OT[1]) < 330;
       const cum = [0]; for (let i = 0; i < pts.length - 1; i++) cum.push(cum[i] + Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]));
       const total = cum[cum.length - 1], rampLength = 24;
@@ -330,9 +364,9 @@
         return normalRoad + (highDeck - normalRoad) * smooth + extra;
       } : null;
       // Do not draw a raised terrain-coloured shoulder underneath bridge asphalt.
-      if (type <= 4 && flag !== 1) { ribbon('side', sp, w + 2, 0.12, 0.28); disc('side', sp[0], (w + 2) / 2, 0.12, 0.28); disc('side', sp[sp.length - 1], (w + 2) / 2, 0.12, 0.28); }
+      if (type <= 4 && flag !== 1) { const shoulderHeight = (x, z) => roadHeightAt(x, z, 0.12); ribbon('side', sp, w + 2, 0.12, 0.28, WHITE, -Infinity, shoulderHeight); disc('side', sp[0], (w + 2) / 2, 0.12, 0.28, WHITE, -Infinity, shoulderHeight); disc('side', sp[sp.length - 1], (w + 2) / 2, 0.12, 0.28, WHITE, -Infinity, shoulderHeight); }
       // Bridges get a dedicated fully opaque dark-charcoal asphalt material.
-      const surf = type === 7 ? 'wood' : flag === 1 ? 'bridgeAsph' : type === 6 || (old && type >= 3) ? 'cobble' : 'asph';
+      const surf = type === 7 ? 'wood' : flag === 1 ? 'bridgeAsph' : 'asph';
       const asphaltTone = 0.76 + G.hash(ri) * 0.08; const tint = surf === 'asph' ? [asphaltTone, asphaltTone, asphaltTone * 1.02] : WHITE;
       const sw = type === 7 ? 4.2 : w;
       const deckSurfaceY = (flag === 1 ? 0.30 : 0.19) + deckLift;
@@ -341,11 +375,12 @@
         disc(surf, sp[0], sw / 2, deckSurfaceY, 0.14, WHITE, -Infinity, (x, z) => bridgeHeightAt(x, z));
         disc(surf, sp[sp.length - 1], sw / 2, deckSurfaceY, 0.14, WHITE, -Infinity, (x, z) => bridgeHeightAt(x, z));
       } else {
-        ribbon(surf, sp, sw, deckSurfaceY, surf === 'cobble' ? 0.35 : 0.14, tint);
-        if (type !== 7) { disc(surf, sp[0], sw / 2, deckSurfaceY, surf === 'cobble' ? 0.35 : 0.14, tint); disc(surf, sp[sp.length - 1], sw / 2, deckSurfaceY, surf === 'cobble' ? 0.35 : 0.14, tint); }
+        const surfaceHeight = (x, z) => roadHeightAt(x, z);
+        ribbon(surf, sp, sw, deckSurfaceY, 0.14, tint, -Infinity, surfaceHeight);
+        if (type !== 7) { disc(surf, sp[0], sw / 2, deckSurfaceY, 0.14, tint, -Infinity, surfaceHeight); disc(surf, sp[sp.length - 1], sw / 2, deckSurfaceY, 0.14, tint, -Infinity, surfaceHeight); }
       }
       if (type <= 2 && !old) markings(sp, type, w, ri, deckLift + (flag === 1 ? 0.16 : 0), flag === 1 ? (x, z) => bridgeHeightAt(x, z, 0.035) : null);
-      const road = { type, name, w, pts, idx: roads.length, bridge: flag === 1, deckLift, rampLength };
+      const road = { type, name, w, pts, idx: roads.length, bridge: flag === 1, deckLift, rampLength, surfaceYAt: flag === 1 ? bridgeHeightAt : roadHeightAt };
       roads.push(road);
       if (type <= 4) for (const [p, start] of [[pts[0], true], [pts[pts.length - 1], false]]) { const k = gk(p); if (!graph.has(k)) graph.set(k, []); graph.get(k).push({ road: road.idx, start }); }
       if (name >= 0) for (let i = 0; i < pts.length - 1; i++) {
@@ -354,6 +389,21 @@
       }
       if (type === 7) kapell(sp, deckLift);
     });
+    out.roadSurfaceAt = (x, z) => {
+      let best = Infinity, height = null;
+      for (const road of roads) {
+        if (road.type > 6 || !road.surfaceYAt) continue;
+        const pts = road.pts;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len2 = dx * dx + dz * dz || 1;
+          const t = G.clamp(((x - a[0]) * dx + (z - a[1]) * dz) / len2, 0, 1);
+          const d2 = (x - a[0] - dx * t) ** 2 + (z - a[1] - dz * t) ** 2;
+          const limit = (road.w * 0.5 + 2.5) ** 2;
+          if (d2 < best && d2 <= limit) { best = d2; height = road.surfaceYAt(x, z); }
+        }
+      }
+      return height;
+    };
     out.graph = graph; out.gk = gk; out.segs = segs; out.SC = SC;
 
     function kapell(sp, deckLift = 0) {
