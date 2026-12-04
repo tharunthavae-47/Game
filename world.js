@@ -306,7 +306,11 @@
       const type = r[0], name = r[1], flag = r[2]; if (flag === 2) return;
       const pts = ptsOf(r, 3); if (pts.length < 2) return;
       const w = ROAD_W[type];
-      const deckLift = flag === 1 ? 1.5 : 0;
+      // Keep bridge decks above the lake surface even where the DEM drops below water level.
+      // Calculate clearance from the lowest sampled point so the whole bridge (including approaches)
+      // stays consistently elevated instead of dipping beneath the animated water plane at y = 0.
+      const bridgeMinY = flag === 1 ? Math.min(...subdiv(pts, 2.5).map((p) => G.groundY(p[0], p[1]))) : 0;
+      const deckLift = flag === 1 ? Math.max(1.5, 1.8 - bridgeMinY) : 0;
       // Finer road sampling keeps each road segment close to the terrain triangles,
       // especially on steep slopes where long quads can cut through the ground.
       const sp = subdiv(pts, 2.5);
