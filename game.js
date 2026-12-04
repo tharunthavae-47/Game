@@ -860,17 +860,36 @@
     $('garageModal').hidden = true;
     if (garageFrame) cancelAnimationFrame(garageFrame);
     garageFrame = 0; running = garageWasRunning;
-    // From the start menu, confirming a vehicle leads directly to map selection.
-    // Closing the garage without confirming returns to the main menu.
+
+    // Menü-Navigation eindeutig anhand des Garage-Modus setzen:
+    // Spiel starten -> Fahrzeug bestätigen -> Standortwahl.
+    // Garage nur ansehen oder abbrechen -> zurück zum Hauptmenü.
     if (!garageWasRunning) {
+      const goToLocations = applyChoice && garageMode === 'select';
+      const home = $('menuHome');
+      const locations = $('menuLocations');
+      const settings = $('menuSettingsPanel');
       $('start').hidden = false;
-      $('menuHome').hidden = applyChoice;
-      $('menuLocations').hidden = !applyChoice;
-      $('menuSettingsPanel').hidden = true;
+      settings.hidden = true;
+      settings.style.display = 'none';
+      home.hidden = goToLocations;
+      home.style.display = goToLocations ? 'none' : 'flex';
+      locations.hidden = !goToLocations;
+      locations.style.display = goToLocations ? 'flex' : 'none';
+      if (goToLocations) {
+        // Sicherstellen, dass der Startpunkt-Dialog sichtbar und bedienbar ist.
+        locations.setAttribute('aria-live', 'polite');
+        const selected = document.querySelector('[data-start-location].selected') || document.querySelector('[data-start-location="luzern"]');
+        if (selected) selected.focus({ preventScroll: true });
+      }
     }
   }
   $('garageClose').addEventListener('click', () => closeGarage(false));
-  $('garageChoose').addEventListener('click', () => closeGarage(true));
+  $('garageChoose').addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    closeGarage(true);
+  });
   $('garageModal').addEventListener('click', (e) => { if (e.target === $('garageModal')) closeGarage(false); });
   // API für die bereits vor dem Engine-Load gebundenen Startmenü-Buttons bereitstellen.
   window.DRIVE47_OPEN_GARAGE = openGarage;
