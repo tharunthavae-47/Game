@@ -36,6 +36,163 @@
     return ins;
   }
   function polyPath(ctx, arr, s) { ctx.beginPath(); ctx.moveTo(arr[s], arr[s + 1]); for (let k = s + 2; k + 1 < arr.length; k += 2) ctx.lineTo(arr[k], arr[k + 1]); ctx.closePath(); }
+  const subdiv = (pts, maxL) => { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / maxL)); for (let k = 1; k <= n; k++) o.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); } return o; };
+  const roadKey = (p) => Math.round(p[0]) + ',' + Math.round(p[1]);
+  const smooth5 = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+  const SIDEWALK_W = 1.8, CURB_H = 0.12, BRIDGE_RAMP = 42, MAX_GRADE = 0.10;
+  const hasSidewalk = (type) => type <= 4;
+  const roadOuterHalf = (type) => ROAD_W[type] / 2 + (hasSidewalk(type) ? SIDEWALK_W : 0);
+
+  function nearestFull(sp, x, z) {
+    let best = Infinity, bi = 0, bt = 0;
+    for (let i = 0; i < sp.length - 1; i++) {
+      const a = sp[i], b = sp[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len2 = dx * dx + dz * dz || 1;
+      const t = G.clamp(((x - a[0]) * dx + (z - a[1]) * dz) / len2, 0, 1);
+      const d2 = (x - a[0] - dx * t) ** 2 + (z - a[1] - dz * t) ** 2;
+      if (d2 < best) { best = d2; bi = i; bt = t; }
+    }
+    return [bi, bt, best];
+  }
+
+  // Road heights are computed once, before any terrain or road geometry exists, so
+  // the terrain can be shaped to the asphalt instead of the asphalt floating over it.
+  function prepareRoads() {
+    const list = [];
+    D.roads.forEach((r, ri) => {
+      const type = r[0], name = r[1], flag = r[2];
+      if (flag === 2) return;
+      const pts = ptsOf(r, 3);
+      if (pts.length < 2) return;
+      const sp = [pts[0]], ptIdx = [0];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2.5));
+        for (let k = 1; k <= n; k++) sp.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+        ptIdx.push(sp.length - 1);
+      }
+      const cum = [0];
+      for (let i = 0; i < sp.length - 1; i++) cum.push(cum[i] + Math.hypot(sp[i + 1][0] - sp[i][0], sp[i + 1][1] - sp[i][1]));
+      const ground = sp.map((p) => G.groundY(p[0], p[1]));
+      const deckLift = flag === 1 ? Math.max(1.5, 1.8 - Math.min(...ground)) : 0;
+      const profile = ground.map((g) => g + 0.19);
+      for (let pass = 0; pass < 4; pass++) {
+        const next = profile.slice();
+        for (let i = 1; i < profile.length - 1; i++) next[i] = profile[i] * 0.5 + (profile[i - 1] + profile[i + 1]) * 0.25;
+        for (let i = 0; i < profile.length; i++) profile[i] = next[i];
+      }
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 1; i < profile.length; i++) { const m = (cum[i] - cum[i - 1]) * MAX_GRADE; profile[i] = G.clamp(profile[i], profile[i - 1] - m, profile[i - 1] + m); }
+        for (let i = profile.length - 2; i >= 0; i--) { const m = (cum[i + 1] - cum[i]) * MAX_GRADE; profile[i] = G.clamp(profile[i], profile[i + 1] - m, profile[i + 1] + m); }
+      }
+      list.push({ ri, type, name, flag, pts, w: ROAD_W[type], sp, ptIdx, cum, total: cum[cum.length - 1], ground, profile, deckLift, gaps: [] });
+    });
+
+    // Every shared map node: endpoints snap to the height of through-roads (or to the
+    // mean of all meeting ends) so junctions and road-to-bridge joins have no step.
+    const nodes = new Map();
+    for (const R of list) R.pts.forEach((p, pi) => {
+      const k = roadKey(p);
+      if (!nodes.has(k)) nodes.set(k, []);
+      nodes.get(k).push({ R, si: R.ptIdx[pi], end: pi === 0 || pi === R.pts.length - 1 });
+    });
+    const junctions = [...nodes.values()].filter((entries) => entries.length >= 2);
+    // Every road meeting at a node is eased toward the node's mean height; repeated
+    // passes converge so crossings and road-to-bridge joins end up seamless.
+    for (let pass = 0; pass < 10; pass++) for (const entries of junctions) {
+      const roadsHere = entries.filter((e) => e.R.type !== 7);
+      if (roadsHere.length < 2) continue;
+      const targetY = roadsHere.reduce((s, e) => s + e.R.profile[e.si], 0) / roadsHere.length;
+      for (const e of roadsHere) {
+        const R = e.R, delta = targetY - R.profile[e.si];
+        if (Math.abs(delta) < 1e-4) continue;
+        const blend = Math.max(2.5, Math.min(30, R.total * 0.5));
+        for (let j = 0; j < R.sp.length; j++) {
+          const d = Math.abs(R.cum[j] - R.cum[e.si]);
+          if (d < blend) { const t = 1 - d / blend; R.profile[j] += delta * t * t * (3 - 2 * t); }
+        }
+      }
+    }
+    for (const entries of junctions) {
+      // Open the curbs where another road enters, so no sidewalk crosses its asphalt.
+      // Two ways simply continuing into each other keep their curbs.
+      if (entries.length === 2 && entries.every((e) => e.end)) continue;
+      for (const e of entries) {
+        let half = 0;
+        for (const o of entries) if (o.R !== e.R) half = Math.max(half, roadOuterHalf(o.R.type));
+        if (half > 0) { const along = e.R.cum[e.si]; e.R.gaps.push([along - half - 0.8, along + half + 0.8]); }
+      }
+    }
+
+    for (const R of list) {
+      // Geometry is generated in order along the road, so search near the last hit
+      // first and only scan the whole polyline when that local answer is too far.
+      let hint = 0;
+      const near = R.w * 0.5 + SIDEWALK_W + 3;
+      const nearestOnPolyline = (sp, x, z) => {
+        const lo = Math.max(0, hint - 6), hi = Math.min(sp.length - 1, hint + 7);
+        let best = Infinity, bi = lo, bt = 0;
+        for (let i = lo; i < hi; i++) {
+          const a = sp[i], b = sp[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len2 = dx * dx + dz * dz || 1;
+          const t = G.clamp(((x - a[0]) * dx + (z - a[1]) * dz) / len2, 0, 1);
+          const d2 = (x - a[0] - dx * t) ** 2 + (z - a[1] - dz * t) ** 2;
+          if (d2 < best) { best = d2; bi = i; bt = t; }
+        }
+        // A hit pinned to the window border means the true nearest point lies outside it.
+        const pinned = (bi === lo && bt === 0 && lo > 0) || (bi === hi - 1 && bt === 1 && hi < sp.length - 1);
+        const res = best <= near * near && !pinned ? [bi, bt, best] : nearestFull(sp, x, z);
+        hint = res[0];
+        return res;
+      };
+      R.heightAt = (x, z, extra = 0) => {
+        const [i, t] = nearestOnPolyline(R.sp, x, z);
+        return R.profile[i] + (R.profile[i + 1] - R.profile[i]) * t + extra;
+      };
+      if (R.flag !== 1) continue;
+      R.bridgeAt = (x, z, extra = 0) => {
+        const [i, t] = nearestOnPolyline(R.sp, x, z);
+        const along = R.cum[i] + (R.cum[i + 1] - R.cum[i]) * t;
+        const normal = R.profile[i] + (R.profile[i + 1] - R.profile[i]) * t;
+        const ground = R.ground[i] + (R.ground[i + 1] - R.ground[i]) * t;
+        const ramp = smooth5(G.clamp(Math.min(along, R.total - along) / BRIDGE_RAMP, 0, 1));
+        const highDeck = Math.max(normal + 1.5, ground + R.deckLift + 0.30);
+        return normal + (highDeck - normal) * ramp + extra;
+      };
+    }
+    return list;
+  }
+
+  // Pull the terrain grid onto each road's surface (slightly below it) and blend it
+  // back into the natural slope, so asphalt sits flush on the ground everywhere.
+  function flattenTerrain(list, land, render, wet) {
+    const nx = NE.nx, nz = NE.nz, st = NE.step;
+    const best = new Float32Array(nx * nz).fill(Infinity), target = new Float32Array(nx * nz);
+    // Cells covered by several roads stay under the lowest of them.
+    const coreMin = new Float32Array(nx * nz).fill(Infinity);
+    const REACH = 16;
+    for (const R of list) {
+      if (R.flag === 1 || R.type === 7) continue;
+      const core = roadOuterHalf(R.type) + st * 0.75, sp = R.sp, pr = R.profile, r = core + REACH;
+      for (let s = 0; s < sp.length - 1; s++) {
+        const a = sp[s], b = sp[s + 1], dx = b[0] - a[0], dz = b[1] - a[1], len2 = dx * dx + dz * dz || 1;
+        const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - r - NE.x0) / st)), i1 = Math.min(nx - 1, Math.ceil((Math.max(a[0], b[0]) + r - NE.x0) / st));
+        const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - r - NE.z0) / st)), j1 = Math.min(nz - 1, Math.ceil((Math.max(a[1], b[1]) + r - NE.z0) / st));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          const x = NE.x0 + i * st, z = NE.z0 + j * st;
+          const t = G.clamp(((x - a[0]) * dx + (z - a[1]) * dz) / len2, 0, 1);
+          const e = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) - core;
+          const k = j * nx + i;
+          const y = pr[s] + (pr[s + 1] - pr[s]) * t - 0.16;
+          if (e <= 2 - st * 0.75 && y < coreMin[k]) coreMin[k] = y;
+          if (e < REACH && e < best[k]) { best[k] = e; target[k] = y; }
+        }
+      }
+    }
+    for (let k = 0; k < best.length; k++) {
+      if (best[k] === Infinity || wet[k]) continue;
+      const u = Math.max(0, best[k]) / REACH, weight = 1 - u * u * (3 - 2 * u);
+      const h = coreMin[k] !== Infinity ? coreMin[k] : render[k] + (target[k] - render[k]) * weight;
+      render[k] = h; land[k] = h;
+    }
+  }
 
   G.buildWorld = function (scene, renderer) {
     const world = new T.Group(); scene.add(world);
@@ -47,43 +204,16 @@
       x.fillStyle = '#fff'; for (const w of D.water) if (w[0] !== -1) { polyPath(x, w, 0); x.fill(); }
       x.globalCompositeOperation = 'destination-out'; for (const w of D.water) if (w[0] === -1) { polyPath(x, w, 1); x.fill(); }
       const d = x.getImageData(0, 0, NE.nx, NE.nz).data;
-      const land = new Float32Array(NE.h.length), render = new Float32Array(NE.h.length);
+      const land = new Float32Array(NE.h.length), render = new Float32Array(NE.h.length), wet = new Uint8Array(NE.h.length);
       for (let i = 0; i < NE.h.length; i++) {
-        const wet = d[i * 4 + 3] > 110, h = NE.h[i];
-        land[i] = wet ? 0.8 : Math.max(h, 0.3);
-        render[i] = wet ? Math.min(h, -4) : Math.max(h, 0.3);
-      }
-
-      // Blend the terrain down around roads so steep grades cannot poke green
-      // terrain through the asphalt. The depression follows the local DEM height;
-      // three nested masks create a soft shoulder instead of a trench.
-      const roadMasks = [G.canvas(NE.nx, NE.nz), G.canvas(NE.nx, NE.nz), G.canvas(NE.nx, NE.nz)];
-      const roadContexts = roadMasks.map((canvas) => canvas.getContext('2d'));
-      for (const rm of roadContexts) {
-        rm.setTransform(1 / NE.step, 0, 0, 1 / NE.step, -NE.x0 / NE.step + 0.5, -NE.z0 / NE.step + 0.5);
-        rm.strokeStyle = '#fff'; rm.lineCap = 'round'; rm.lineJoin = 'round';
-      }
-      for (const r of D.roads) {
-        if (r[2] === 2 || r[2] === 1 || r.length < 7) continue;
-        const width = ROAD_W[r[0]] || 4;
-        const widths = [width + 10, width + 6, width + 2.5];
-        for (let m = 0; m < roadContexts.length; m++) {
-          const rm = roadContexts[m];
-          rm.lineWidth = widths[m];
-          rm.beginPath(); rm.moveTo(r[3], r[4]);
-          for (let k = 5; k + 1 < r.length; k += 2) rm.lineTo(r[k], r[k + 1]);
-          rm.stroke();
-        }
-      }
-      const roadPixels = roadMasks.map((canvas) => canvas.getContext('2d').getImageData(0, 0, NE.nx, NE.nz).data);
-      for (let i = 0; i < render.length; i++) {
-        if (d[i * 4 + 3] > 110) continue;
-        const base = land[i];
-        if (roadPixels[0][i * 4 + 3] > 0) render[i] = Math.min(render[i], base - 0.10);
-        if (roadPixels[1][i * 4 + 3] > 0) render[i] = Math.min(render[i], base - 0.25);
-        if (roadPixels[2][i * 4 + 3] > 0) render[i] = Math.min(render[i], base - 0.45);
+        const isWet = d[i * 4 + 3] > 110, h = NE.h[i];
+        wet[i] = isWet ? 1 : 0;
+        land[i] = isWet ? 0.8 : Math.max(h, 0.3);
+        render[i] = isWet ? Math.min(h, -4) : Math.max(h, 0.3);
       }
       NE.land = land; NE.render = render;
+      out.prepared = prepareRoads();
+      flattenTerrain(out.prepared, land, render, wet);
     }
 
     const CB = (out.CB = { x0: -1820, z0: -1530, x1: 2330, z1: 1650 });
@@ -300,8 +430,8 @@
     const asphaltBump = makeSurfaceBump(417, 1.15);
     const concreteBump = makeSurfaceBump(913, 0.72);
     const asph = G.antiTile(new T.MeshStandardMaterial({
-      name: 'asph', color: 0x252a30, map: G.tex('asphalt.jpg'), bumpMap: asphaltBump, bumpScale: 0.075,
-      roughness: 0.94, metalness: 0.015, vertexColors: true,
+      name: 'asph', color: 0x46474a, map: G.tex('asphalt.jpg'), bumpMap: asphaltBump, bumpScale: 0.06,
+      roughness: 0.9, metalness: 0, vertexColors: true, side: T.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4
     }));
     const side = G.antiTile(new T.MeshStandardMaterial({
@@ -317,31 +447,59 @@
     const wood = new T.MeshStandardMaterial({ color: 0x6b4a2e, roughness: 0.85, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     const bridgeAsph = new T.MeshStandardMaterial({ name: 'bridgeAsph', color: 0x252a30, roughness: 0.97, metalness: 0, side: T.DoubleSide, depthWrite: true });
     const mark = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
-    const roadMats = { asph, bridgeAsph, side, cobble, wood, mark };
+    const curb = G.antiTile(new T.MeshStandardMaterial({
+      name: 'curb', color: 0xb9b6ae, map: G.tex('sidewalk.jpg'), bumpMap: concreteBump, bumpScale: 0.03,
+      roughness: 0.88, metalness: 0, vertexColors: true, side: T.DoubleSide
+    }));
+    const conc = G.antiTile(new T.MeshStandardMaterial({
+      name: 'conc', color: 0x9d9a93, map: G.tex('sidewalk.jpg'), bumpMap: concreteBump, bumpScale: 0.05,
+      roughness: 0.92, metalness: 0, vertexColors: true, side: T.DoubleSide
+    }));
+    const roadMats = { asph, bridgeAsph, side, cobble, wood, mark, curb, conc };
     const RB = bucketMap();
     const KB = bucketMap();
     const OT = G.ll(47.0518, 8.3045), CEN = G.ll(47.0505, 8.308);
     const nrm = new T.Vector3();
-    const subdiv = (pts, maxL) => { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / maxL)); for (let k = 1; k <= n; k++) o.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); } return o; };
     const gv = (b, x, z, yOff, uvs, col, minY = -Infinity, heightFn = null) => { const y = heightFn ? heightFn(x, z) : Math.max(G.groundY(x, z) + yOff, minY); G.groundN(x, z, nrm); V(b, x, y, z, nrm.x, nrm.y, nrm.z, x * uvs, z * uvs, col); };
-    function ribbon(mat, pts, w, yOff, uvs, col = WHITE, minY = -Infinity, heightFn = null) {
-      const n = pts.length, L = [], R = [];
-      for (let i = 0; i < n; i++) {
-        const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
-        let tx = b[0] - a[0], tz = b[1] - a[1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
-        const hw = w / 2; L.push([p[0] - tz * hw, p[1] + tx * hw]); R.push([p[0] + tz * hw, p[1] - tx * hw]);
-      }
-      for (let i = 0; i < n - 1; i++) {
+    // Per-point left normals (averaged over neighbours) keep offset strips continuous at bends.
+    const leftNormals = (pts) => pts.map((p, i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+      let tx = b[0] - a[0], tz = b[1] - a[1]; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+      return [-tz, tx];
+    });
+    // Horizontal strip between lateral offsets o0 < o1 (positive = left of travel).
+    function band(mat, pts, o0, o1, uvs, col, heightFn) {
+      const N = leftNormals(pts), A = [], B = [];
+      for (let i = 0; i < pts.length; i++) { const p = pts[i], n = N[i]; A.push([p[0] + n[0] * o1, p[1] + n[1] * o1]); B.push([p[0] + n[0] * o0, p[1] + n[1] * o0]); }
+      for (let i = 0; i < pts.length - 1; i++) {
         const b = RB.at(mat + '|' + ck(pts[i][0], pts[i][1]));
-        gv(b, L[i][0], L[i][1], yOff, uvs, col, minY, heightFn); gv(b, R[i][0], R[i][1], yOff, uvs, col, minY, heightFn); gv(b, R[i + 1][0], R[i + 1][1], yOff, uvs, col, minY, heightFn);
-        gv(b, L[i][0], L[i][1], yOff, uvs, col, minY, heightFn); gv(b, R[i + 1][0], R[i + 1][1], yOff, uvs, col, minY, heightFn); gv(b, L[i + 1][0], L[i + 1][1], yOff, uvs, col, minY, heightFn);
+        for (const q of [A[i], B[i + 1], B[i], A[i], A[i + 1], B[i + 1]]) gv(b, q[0], q[1], 0, uvs, col, -Infinity, heightFn);
       }
     }
-    function disc(mat, p, r, yOff, uvs, col = WHITE, minY = -Infinity) {
-      const b = RB.at(mat + '|' + ck(p[0], p[1])), N = 14;
+    function ribbon(mat, pts, w, yOff, uvs, col = WHITE, minY = -Infinity, heightFn = null) {
+      band(mat, pts, -w / 2, w / 2, uvs, col, heightFn || ((x, z) => Math.max(G.groundY(x, z) + yOff, minY)));
+    }
+    // Vertical face at lateral offset `off`. facing = +1 points left of travel, -1 right.
+    function wall(mat, pts, off, bottomFn, topFn, facing, col) {
+      const N = leftNormals(pts), P = pts.map((p, i) => [p[0] + N[i][0] * off, p[1] + N[i][1] * off]);
+      let along = 0;
+      for (let i = 0; i < P.length - 1; i++) {
+        const a = P[i], c = P[i + 1], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+        if (L < 0.01) continue;
+        const nx = (-(c[1] - a[1]) / L) * facing, nz = ((c[0] - a[0]) / L) * facing;
+        const ab = bottomFn(a[0], a[1]), at = topFn(a[0], a[1]), cb = bottomFn(c[0], c[1]), ct = topFn(c[0], c[1]);
+        const u0 = along * 0.35, u1 = (along + L) * 0.35; along += L;
+        const vA = [a[0], ab, a[1], u0, ab * 0.35], vB = [c[0], cb, c[1], u1, cb * 0.35], vC = [c[0], ct, c[1], u1, ct * 0.35], vD = [a[0], at, a[1], u0, at * 0.35];
+        const order = facing > 0 ? [vA, vB, vC, vA, vC, vD] : [vA, vC, vB, vA, vD, vC];
+        const b = RB.at(mat + '|' + ck(a[0], a[1]));
+        for (const v of order) V(b, v[0], v[1], v[2], nx, 0, nz, v[3], v[4], col);
+      }
+    }
+    function disc(mat, p, r, yOff, uvs, col = WHITE, minY = -Infinity, heightFn = null) {
+      const b = RB.at(mat + '|' + ck(p[0], p[1])), N = 18;
       for (let k = 0; k < N; k++) {
         const a0 = (k / N) * Math.PI * 2, a1 = ((k + 1) / N) * Math.PI * 2;
-        gv(b, p[0], p[1], yOff, uvs, col, minY); gv(b, p[0] + Math.cos(a1) * r, p[1] + Math.sin(a1) * r, yOff, uvs, col, minY); gv(b, p[0] + Math.cos(a0) * r, p[1] + Math.sin(a0) * r, yOff, uvs, col, minY);
+        gv(b, p[0], p[1], yOff, uvs, col, minY, heightFn); gv(b, p[0] + Math.cos(a1) * r, p[1] + Math.sin(a1) * r, yOff, uvs, col, minY, heightFn); gv(b, p[0] + Math.cos(a0) * r, p[1] + Math.sin(a0) * r, yOff, uvs, col, minY, heightFn);
       }
     }
     function lineRange(pts, cum, d0, d1, off, w, col, yLift = 0, heightFn = null) {
@@ -372,90 +530,110 @@
 
     const roads = (out.roads = []);
     const segs = new Map(); const SC = 40;
-    const graph = new Map(); const gk = (p) => Math.round(p[0]) + ',' + Math.round(p[1]);
-    D.roads.forEach((r, ri) => {
-      const type = r[0], name = r[1], flag = r[2]; if (flag === 2) return;
-      const pts = ptsOf(r, 3); if (pts.length < 2) return;
-      const w = ROAD_W[type];
-      // Build long, gentle approach ramps at both bridge ends. The transition starts
-      // exactly at the adjoining road height and eases smoothly onto the raised deck.
-      const bridgeMinY = flag === 1 ? Math.min(...subdiv(pts, 2.5).map((p) => G.groundY(p[0], p[1]))) : 0;
-      const deckLift = flag === 1 ? Math.max(1.5, 1.8 - bridgeMinY) : 0;
-      const sp = subdiv(pts, 2.5);
-      // Smooth the sampled terrain profile and cap longitudinal road grade at 6.5%.
-      // This prevents DEM spikes from creating roads that are visually or physically
-      // too steep to drive while retaining the broad elevation of the route.
-      const roadProfile = sp.map((p) => G.groundY(p[0], p[1]) + 0.19);
-      for (let pass = 0; pass < 3; pass++) {
-        const next = roadProfile.slice();
-        for (let i = 1; i < roadProfile.length - 1; i++) {
-          next[i] = roadProfile[i] * 0.5 + (roadProfile[i - 1] + roadProfile[i + 1]) * 0.25;
-        }
-        for (let i = 0; i < roadProfile.length; i++) roadProfile[i] = next[i];
-      }
-      for (let pass = 0; pass < 2; pass++) {
-        for (let i = 1; i < roadProfile.length; i++) {
-          const d = Math.hypot(sp[i][0] - sp[i - 1][0], sp[i][1] - sp[i - 1][1]);
-          const maxDelta = d * 0.065;
-          roadProfile[i] = G.clamp(roadProfile[i], roadProfile[i - 1] - maxDelta, roadProfile[i - 1] + maxDelta);
-        }
-        for (let i = roadProfile.length - 2; i >= 0; i--) {
-          const d = Math.hypot(sp[i + 1][0] - sp[i][0], sp[i + 1][1] - sp[i][1]);
-          const maxDelta = d * 0.065;
-          roadProfile[i] = G.clamp(roadProfile[i], roadProfile[i + 1] - maxDelta, roadProfile[i + 1] + maxDelta);
-        }
-      }
-      const roadHeightAt = (x, z, extra = 0) => {
-        let best = Infinity, height = G.groundY(x, z) + 0.19;
-        for (let i = 0; i < sp.length - 1; i++) {
-          const a = sp[i], b = sp[i + 1], dx = b[0] - a[0], dz = b[1] - a[1];
-          const len2 = dx * dx + dz * dz || 1;
-          const t = G.clamp(((x - a[0]) * dx + (z - a[1]) * dz) / len2, 0, 1);
-          const px = a[0] + dx * t, pz = a[1] + dz * t, d2 = (x - px) ** 2 + (z - pz) ** 2;
-          if (d2 < best) { best = d2; height = roadProfile[i] + (roadProfile[i + 1] - roadProfile[i]) * t; }
-        }
-        return height + extra;
+    const graph = new Map(); const gk = roadKey;
+    // Points of a prepared road between two along-distances, with exact interpolated ends.
+    function sliceRoad(R, d0, d1) {
+      const { sp, cum } = R;
+      const at = (d) => {
+        let i = 0; while (i < cum.length - 2 && cum[i + 1] < d) i++;
+        const t = G.clamp((d - cum[i]) / ((cum[i + 1] - cum[i]) || 1), 0, 1);
+        return [sp[i][0] + (sp[i + 1][0] - sp[i][0]) * t, sp[i][1] + (sp[i + 1][1] - sp[i][1]) * t];
       };
+      const o = [at(d0)];
+      for (let i = 0; i < sp.length; i++) if (cum[i] > d0 + 0.05 && cum[i] < d1 - 0.05) o.push(sp[i]);
+      o.push(at(d1));
+      return o;
+    }
+    // Along-distance spans of a road that are not interrupted by joining streets.
+    function openSpans(R) {
+      const gaps = R.gaps.slice().sort((a, b) => a[0] - b[0]), spans = [];
+      let cur = 0;
+      for (const [g0, g1] of gaps) { if (g0 > cur) spans.push([cur, Math.min(g0, R.total)]); cur = Math.max(cur, g1); }
+      if (cur < R.total) spans.push([cur, R.total]);
+      return spans.filter(([a, b]) => b - a > 1.2);
+    }
+    const isWater = (x, z) => G.inNear(x, z) && G.renderY(x, z) < 0;
+    const CURB_COL = [0.93, 0.92, 0.9], SIDEWALK_COL = [0.86, 0.85, 0.83], CONC_COL = [0.82, 0.81, 0.79], PARAPET_H = 1.0;
+
+    for (const R of out.prepared) {
+      const { ri, type, name, flag, pts, w, sp, deckLift } = R;
+      const isBridge = flag === 1;
+      const surfaceAt = isBridge ? R.bridgeAt : R.heightAt;
       const old = Math.hypot(pts[0][0] - OT[0], pts[0][1] - OT[1]) < 330;
-      const cum = [0]; for (let i = 0; i < pts.length - 1; i++) cum.push(cum[i] + Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]));
-      const total = cum[cum.length - 1], rampLength = 42;
-      const bridgeHeightAt = flag === 1 ? (x, z, extra = 0) => {
-        let bestD2 = Infinity, along = 0, ground = G.groundY(x, z);
-        for (let i = 0; i < pts.length - 1; i++) {
-          const a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], len2 = dx * dx + dz * dz || 1;
-          const t = G.clamp(((x - a[0]) * dx + (z - a[1]) * dz) / len2, 0, 1);
-          const px = a[0] + dx * t, pz = a[1] + dz * t, d2 = (x - px) ** 2 + (z - pz) ** 2;
-          if (d2 < bestD2) { bestD2 = d2; along = cum[i] + Math.sqrt(len2) * t; ground = G.groundY(px, pz); }
-        }
-        const ramp = G.clamp(Math.min(along, total - along) / rampLength, 0, 1);
-        // Quintic smootherstep: zero slope and curvature at both ends of the ramp.
-        const smooth = ramp * ramp * ramp * (ramp * (ramp * 6 - 15) + 10);
-        // Match the smoothed road profile at the bridge ends so the deck joins
-        // the adjoining asphalt without a visible vertical lip.
-        const normalRoad = roadHeightAt(x, z);
-        const highDeck = Math.max(normalRoad + 1.5, ground + deckLift + 0.30);
-        return normalRoad + (highDeck - normalRoad) * smooth + extra;
-      } : null;
-      // Do not draw a raised terrain-coloured shoulder underneath bridge asphalt.
-      if (type <= 4 && flag !== 1) { const shoulderHeight = (x, z) => roadHeightAt(x, z, 0.12); ribbon('side', sp, w + 2, 0.12, 0.28, WHITE, -Infinity, shoulderHeight); disc('side', sp[0], (w + 2) / 2, 0.12, 0.28, WHITE, -Infinity, shoulderHeight); disc('side', sp[sp.length - 1], (w + 2) / 2, 0.12, 0.28, WHITE, -Infinity, shoulderHeight); }
-      // Bridges get a dedicated fully opaque dark-charcoal asphalt material.
-      // Use the same asphalt material on bridge and normal roads so there is no
-      // sudden texture/material seam at either bridge entrance or exit.
-      const surf = type === 7 ? 'wood' : 'asph';
-      const asphaltTone = 0.76 + G.hash(ri) * 0.08; const tint = surf === 'asph' ? [asphaltTone, asphaltTone, asphaltTone * 1.02] : WHITE;
-      const sw = type === 7 ? 4.2 : w;
-      const deckSurfaceY = (flag === 1 ? 0.30 : 0.19) + deckLift;
-      if (flag === 1) {
-        ribbon(surf, sp, sw, deckSurfaceY, 0.14, WHITE, -Infinity, bridgeHeightAt);
-        disc(surf, sp[0], sw / 2, deckSurfaceY, 0.14, WHITE, -Infinity, (x, z) => bridgeHeightAt(x, z));
-        disc(surf, sp[sp.length - 1], sw / 2, deckSurfaceY, 0.14, WHITE, -Infinity, (x, z) => bridgeHeightAt(x, z));
+      const asphaltTone = 0.9 + G.hash(ri) * 0.08;
+      const tint = [asphaltTone, asphaltTone, asphaltTone];
+
+      if (type === 7) {
+        ribbon('wood', sp, 4.2, 0, 0.14, WHITE, -Infinity, R.bridgeAt);
       } else {
-        const surfaceHeight = (x, z) => roadHeightAt(x, z);
-        ribbon(surf, sp, sw, deckSurfaceY, 0.14, tint, -Infinity, surfaceHeight);
-        if (type !== 7) { disc(surf, sp[0], sw / 2, deckSurfaceY, 0.14, tint, -Infinity, surfaceHeight); disc(surf, sp[sp.length - 1], sw / 2, deckSurfaceY, 0.14, tint, -Infinity, surfaceHeight); }
+        // Without sidewalks a bridge's asphalt runs right up to its parapet.
+        const deckHalf = isBridge && !hasSidewalk(type) ? w / 2 + 0.35 : w / 2;
+        band('asph', sp, -deckHalf, deckHalf, 0.14, tint, surfaceAt);
+        disc('asph', sp[0], w / 2, 0, 0.14, tint, -Infinity, surfaceAt);
+        disc('asph', sp[sp.length - 1], w / 2, 0, 0.14, tint, -Infinity, surfaceAt);
+
+        if (hasSidewalk(type)) {
+          const top = (x, z) => surfaceAt(x, z, CURB_H);
+          for (const [d0, d1] of openSpans(R)) {
+            const piece = sliceRoad(R, d0, d1);
+            for (const s of [-1, 1]) {
+              const inner = s * (w / 2), outer = s * (w / 2 + SIDEWALK_W);
+              band('side', piece, Math.min(inner, outer), Math.max(inner, outer), 0.28, SIDEWALK_COL, top);
+              // Curb face toward the carriageway.
+              wall('curb', piece, inner, (x, z) => surfaceAt(x, z, -0.02), top, -s, CURB_COL);
+              // Outer face closes the step down to the terrain on normal streets.
+              if (!isBridge) wall('curb', piece, outer, (x, z) => Math.min(surfaceAt(x, z, -0.34), G.renderY(x, z) - 0.12), top, s, CURB_COL);
+            }
+          }
+        } else if (!isBridge) {
+          // A dark skirt reaches down into the ground so no gap opens under the asphalt edge.
+          for (const s of [-1, 1]) wall('asph', sp, s * (w / 2), (x, z) => Math.min(surfaceAt(x, z, -0.3), G.renderY(x, z) - 0.12), (x, z) => surfaceAt(x, z), s, tint);
+        }
+
+        if (isBridge) {
+          const walk = hasSidewalk(type) ? CURB_H : 0;
+          const edge = hasSidewalk(type) ? w / 2 + SIDEWALK_W : deckHalf;
+          const rise = (x, z) => G.clamp((R.bridgeAt(x, z) - R.heightAt(x, z)) / 0.9, 0, 1);
+          const parapetTop = (x, z) => R.bridgeAt(x, z, walk) + PARAPET_H * smooth5(rise(x, z));
+          // Deck slab bottom; over land it reaches down to the ground so ramps read as embankments.
+          const slabBottom = (x, z) => {
+            const deck = R.bridgeAt(x, z) - 0.9;
+            return isWater(x, z) ? deck : Math.min(deck, G.renderY(x, z) - 0.3);
+          };
+          for (const s of [-1, 1]) {
+            const innerOff = s * edge, outerOff = s * (edge + 0.3);
+            wall('conc', sp, innerOff, (x, z) => R.bridgeAt(x, z, walk), parapetTop, -s, CONC_COL);
+            band('conc', sp, Math.min(innerOff, outerOff), Math.max(innerOff, outerOff), 0.3, CONC_COL, parapetTop);
+            wall('conc', sp, outerOff, slabBottom, parapetTop, s, CONC_COL);
+          }
+          // Underside of the deck slab.
+          {
+            const N = leftNormals(sp), half = edge + 0.3;
+            for (let i = 0; i < sp.length - 1; i++) {
+              const b = RB.at('conc|' + ck(sp[i][0], sp[i][1]));
+              const A0 = [sp[i][0] + N[i][0] * half, sp[i][1] + N[i][1] * half], B0 = [sp[i][0] - N[i][0] * half, sp[i][1] - N[i][1] * half];
+              const A1 = [sp[i + 1][0] + N[i + 1][0] * half, sp[i + 1][1] + N[i + 1][1] * half], B1 = [sp[i + 1][0] - N[i + 1][0] * half, sp[i + 1][1] - N[i + 1][1] * half];
+              for (const q of [A0, B0, B1, A0, B1, A1]) { const y = R.bridgeAt(q[0], q[1]) - 0.9; V(b, q[0], y, q[1], 0, -1, 0, q[0] * 0.3, q[1] * 0.3, CONC_COL); }
+            }
+          }
+          // Piers wherever the deck spans open water.
+          for (let d = 14; d < R.total - 14; d += 24) {
+            const piece = sliceRoad(R, d - 0.7, d + 0.7);
+            const mid = piece[Math.floor(piece.length / 2)];
+            if (!isWater(mid[0], mid[1])) continue;
+            const pierHalf = edge * 0.72, bottom = () => -6, top = (x, z) => R.bridgeAt(x, z) - 0.88;
+            for (const s of [-1, 1]) wall('conc', piece, s * pierHalf, bottom, top, s, CONC_COL);
+            const a = piece[0], c = piece[piece.length - 1], N = leftNormals([a, c]);
+            for (const [p, dir] of [[a, -1], [c, 1]]) {
+              const left = [p[0] + N[0][0] * pierHalf, p[1] + N[0][1] * pierHalf], right = [p[0] - N[0][0] * pierHalf, p[1] - N[0][1] * pierHalf];
+              wall('conc', dir > 0 ? [left, right] : [right, left], 0, bottom, top, 1, CONC_COL);
+            }
+          }
+        }
       }
-      if (type <= 4 && (!old || type <= 2)) markings(sp, type, w, ri, flag === 1 ? deckLift + 0.16 : 0, flag === 1 ? (x, z) => bridgeHeightAt(x, z, 0.035) : (x, z) => roadHeightAt(x, z, 0.035));
-      const road = { type, name, w, pts, idx: roads.length, bridge: flag === 1, deckLift, rampLength, surfaceYAt: flag === 1 ? bridgeHeightAt : roadHeightAt };
+
+      if (type <= 4 && (!old || type <= 2)) markings(sp, type, w, ri, 0, (x, z) => surfaceAt(x, z, 0.035));
+      const road = { type, name, w, pts, idx: roads.length, bridge: isBridge, deckLift, rampLength: BRIDGE_RAMP, surfaceYAt: surfaceAt };
       roads.push(road);
       if (type <= 4) for (const [p, start] of [[pts[0], true], [pts[pts.length - 1], false]]) { const k = gk(p); if (!graph.has(k)) graph.set(k, []); graph.get(k).push({ road: road.idx, start }); }
       if (name >= 0) for (let i = 0; i < pts.length - 1; i++) {
@@ -463,7 +641,7 @@
         if (!segs.has(key)) segs.set(key, []); segs.get(key).push([a[0], a[1], b[0], b[1], name]);
       }
       if (type === 7) kapell(sp, deckLift);
-    });
+    }
     out.roadSurfaceAt = (x, z) => {
       let best = Infinity, height = null;
       for (const road of roads) {
