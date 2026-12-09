@@ -356,15 +356,15 @@
         gv(bk, a1[0], a1[1], 0.16 + yLift, 0, col, -Infinity, heightFn); gv(bk, b2[0], b2[1], 0.16 + yLift, 0, col, -Infinity, heightFn); gv(bk, b1[0], b1[1], 0.16 + yLift, 0, col, -Infinity, heightFn);
       }
     }
-    const WL = [0.92, 0.92, 0.9], YL = [0.95, 0.72, 0.05];
+    const WL = [0.97, 0.97, 0.94], YL = [0.95, 0.72, 0.05];
     function markings(pts, type, w, seed, yLift = 0, heightFn = null) {
       const cum = [0]; for (let i = 0; i < pts.length - 1; i++) cum.push(cum[i] + Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]));
-      const total = cum[cum.length - 1], trim = 9; if (total < 2 * trim + 4) return;
-      const dashed = (off) => { for (let d = trim; d < total - trim; d += 9) lineRange(pts, cum, d, Math.min(d + 3, total - trim), off, 0.15, WL, yLift, heightFn); };
+      const total = cum[cum.length - 1], trim = 5; if (total < 2 * trim + 4) return;
+      const dashed = (off) => { for (let d = trim; d < total - trim; d += 9) lineRange(pts, cum, d, Math.min(d + 3.5, total - trim), off, 0.15, WL, yLift, heightFn); };
       if (type === 0) { lineRange(pts, cum, trim, total - trim, -0.14, 0.12, WL, yLift, heightFn); lineRange(pts, cum, trim, total - trim, 0.14, 0.12, WL, yLift, heightFn); dashed(-3); dashed(3); }
-      else dashed(0);
-      if (type <= 2) { lineRange(pts, cum, trim, total - trim, -(w / 2 - 0.42), 0.17, WL, yLift, heightFn); lineRange(pts, cum, trim, total - trim, w / 2 - 0.42, 0.17, WL, yLift, heightFn); }
-      if (total > 45) for (const [k, d0] of [[1, 3.5], [2, total - 7.5]]) {
+      else if (type <= 3) dashed(0);
+      if (type <= 4) { const e = w / 2 - 0.4, ew = type <= 2 ? 0.17 : 0.12; lineRange(pts, cum, trim, total - trim, -e, ew, WL, yLift, heightFn); lineRange(pts, cum, trim, total - trim, e, ew, WL, yLift, heightFn); }
+      if (type <= 2 && total > 45) for (const [k, d0] of [[1, 3.5], [2, total - 7.5]]) {
         if (G.hash(seed * 3.7 + k) > 0.45) continue;
         for (let o = -w / 2 + 0.6; o < w / 2 - 0.5; o += 1.0) lineRange(pts, cum, d0, d0 + 4, o + 0.25, 0.5, YL, yLift, heightFn);
       }
@@ -454,7 +454,7 @@
         ribbon(surf, sp, sw, deckSurfaceY, 0.14, tint, -Infinity, surfaceHeight);
         if (type !== 7) { disc(surf, sp[0], sw / 2, deckSurfaceY, 0.14, tint, -Infinity, surfaceHeight); disc(surf, sp[sp.length - 1], sw / 2, deckSurfaceY, 0.14, tint, -Infinity, surfaceHeight); }
       }
-      if (type <= 2 && !old) markings(sp, type, w, ri, flag === 1 ? deckLift + 0.16 : 0, flag === 1 ? (x, z) => bridgeHeightAt(x, z, 0.035) : (x, z) => roadHeightAt(x, z, 0.035));
+      if (type <= 4 && (!old || type <= 2)) markings(sp, type, w, ri, flag === 1 ? deckLift + 0.16 : 0, flag === 1 ? (x, z) => bridgeHeightAt(x, z, 0.035) : (x, z) => roadHeightAt(x, z, 0.035));
       const road = { type, name, w, pts, idx: roads.length, bridge: flag === 1, deckLift, rampLength, surfaceYAt: flag === 1 ? bridgeHeightAt : roadHeightAt };
       roads.push(road);
       if (type <= 4) for (const [p, start] of [[pts[0], true], [pts[pts.length - 1], false]]) { const k = gk(p); if (!graph.has(k)) graph.set(k, []); graph.get(k).push({ road: road.idx, start }); }
