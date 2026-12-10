@@ -125,9 +125,8 @@
   gears: [0, 55, 90, 125, 160, 195, 225, 250],
   redline: 7000,
   pops: 0.05
-}
-    
-{
+},
+    {
   id: 'audir8',
   custom: 'glb',
   glb: './models/2019_audi_r8_lms_gt3.glb',
