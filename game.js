@@ -419,73 +419,121 @@
       $('weapon').classList.toggle('reloading', reloading);
     }
   }
+  // DRIVE47 Fahrmodell: sanfte Antriebsreaktion, Bremsmoment, Reifenkräfte und Gewichtsverlagerung.
   function physics(dt) {
     const S = pc.spec, PH = S.phys;
     const up = k('KeyW', 'ArrowUp'), dn = k('KeyS', 'ArrowDown'), lf = k('KeyA', 'ArrowLeft'), rt = k('KeyD', 'ArrowRight'), hb = k('Space'), boost = k('ShiftLeft', 'ShiftRight');
     const fx = Math.cos(P.h), fz = Math.sin(P.h), rx = -fz, rz = fx;
-    let vf = P.vx * fx + P.vz * fz, vr = P.vx * rx + P.vz * rz;
+    let vf = P.vx * fx + P.vz * fz;
+    let vr = P.vx * rx + P.vz * rz;
     const cell = G.cell(P.x, P.z), onRoad = cell === 2;
-    // Volle Höchstgeschwindigkeit auch auf Gehwegen, Plätzen und befahrbarem Gelände.
-    // Der Untergrund beeinflusst weiterhin den Grip, begrenzt aber nicht mehr das Tempo.
-    const vmax = PH.vmax * (boost ? 1.1 : 1);
-    const brakeA = PH.brake ?? 26;
-    P.brake = false; P.throttle = 0;
-    if (up) { if (vf < -0.5) { vf += brakeA * 0.85 * dt; P.brake = true; } else { const kk = Math.max(0, 1 - vf / vmax); vf += PH.acc * (boost ? 1.35 : 1) * Math.pow(kk, 0.65) * dt; P.throttle = 1; } }
-    else if (dn) { if (vf > 0.5) { vf -= brakeA * dt; P.brake = true; } else { vf = Math.max(-14, vf - 7 * dt); P.throttle = 0.5; } }
-    else vf -= Math.sign(vf) * Math.min(Math.abs(vf), (0.9 + Math.abs(vf) * 0.03) * dt);
-    if (hb) { vf -= Math.sign(vf) * Math.min(Math.abs(vf), 5 * dt); P.brake = true; }
-    vf -= vf * Math.abs(vf) * 0.00055 * dt;
-    // Kein künstlicher Geschwindigkeitsverlust mehr nur weil das Auto die Strasse verlässt.
+    const speed = Math.abs(vf);
+    const vmax = PH.vmax * (boost ? 1.08 : 1);
+    const brakeA = PH.brake ?? 28;
+
+    // Gaspedal und Motor reagieren nicht schlagartig, sondern mit leichter Verzögerung.
+    const targetThrottle = up && !(dn && vf > 0.5) ? 1 : 0;
+    P.throttle += (targetThrottle - P.throttle) * Math.min(1, dt * (targetThrottle > P.throttle ? 4.8 : 7.5));
+    P.brake = false;
+
+    // Motorleistung nimmt mit steigender Geschwindigkeit ab; Schub und Luftwiderstand
+    // sorgen dafür, dass jedes Fahrzeug seine eigene Höchstgeschwindigkeit erreicht.
+    if (dn && vf > 0.35) {
+      vf = Math.max(0, vf - brakeA * dt);
+      P.brake = true;
+    } else if (dn && vf < -0.35) {
+      vf = Math.min(0, vf + brakeA * dt);
+      P.brake = true;
+    } else if (up && vf < -0.35) {
+      vf = Math.min(0, vf + brakeA * 0.72 * dt);
+      P.brake = true;
+    } else if (dn) {
+      vf = Math.max(-Math.min(13, vmax * 0.22), vf - PH.acc * 0.42 * dt);
+      P.throttle = 0.28;
+    } else {
+      const engineBrake = 1.15 + speed * 0.035;
+      vf -= Math.sign(vf) * Math.min(speed, engineBrake * dt);
+    }
+
+    if (!P.brake && P.throttle > 0.001 && vf >= -0.35) {
+      const powerFade = G.clamp(1 - Math.pow(speed / vmax, 1.55), 0.08, 1);
+      vf += PH.acc * P.throttle * (boost ? 1.18 : 1) * powerFade * dt;
+    }
+    if (hb) {
+      vf -= Math.sign(vf) * Math.min(speed, (PH.heavy ? 3.2 : 5.5) * dt);
+      P.brake = true;
+    }
+
+    // Aerodynamischer Widerstand und Rollwiderstand.
+    const aero = 0.00062 * vf * Math.abs(vf);
+    const rolling = speed > 0.05 ? 0.13 + speed * 0.012 : 0;
+    vf -= (aero + Math.sign(vf) * rolling) * dt;
     vf -= 9.81 * Math.sin(P.pitch) * dt;
-    P.steer += ((rt ? 1 : 0) - (lf ? 1 : 0) - P.steer) * Math.min(1, dt * 7);
-    const ang = P.steer * (PH.steer / (1 + Math.abs(vf) / 17));
-    // Reifenmodell: Grip sinkt bei hoher Querlast und abseits der Strasse.
-    const baseGrip = (hb ? PH.hbGrip : PH.grip) * (onRoad ? 1 : PH.offGrip ?? 0.7);
-    const speedGrip = 1 / (1 + Math.max(0, Math.abs(vf) - 24) * 0.006);
+    vf = G.clamp(vf, -Math.min(13, vmax * 0.22), vmax);
+
+    // Lenkeinschlag wird weich aufgebaut und bei hohem Tempo deutlich reduziert.
+    P.steer += (((rt ? 1 : 0) - (lf ? 1 : 0)) - P.steer) * (1 - Math.exp(-dt * 5.5));
+    const steerAngle = P.steer * (PH.steer / (1 + speed / 21));
+    const baseGrip = (hb ? PH.hbGrip : PH.grip) * (onRoad ? 1 : (PH.offGrip ?? 0.68));
+    const speedGrip = 1 / (1 + Math.max(0, speed - 27) * 0.009);
     const grip = baseGrip * speedGrip;
-    const lateralDemand = Math.abs(vf * vf * Math.tan(ang) / Math.max(1.2, S.wb));
-    const lateralLimit = Math.max(2.2, grip * (PH.heavy ? 1.7 : 2.15));
-    const gripUse = G.clamp(lateralLimit / Math.max(lateralLimit, lateralDemand), 0.28, 1);
-    const driftFactor = hb ? 0.24 : gripUse;
-    let yaw = (vf / S.wb) * Math.tan(ang) * PH.yawK;
-    yaw *= G.clamp(lateralLimit / Math.max(lateralLimit, lateralDemand), 0.32, 1);
-    vr *= Math.exp(-grip * (hb ? 0.24 : 1) * dt);
-    // Bei starkem Lenkeinschlag und Handbremse darf das Heck kontrolliert ausbrechen.
-    vr += G.clamp(-yaw * vf * (1 - driftFactor) * 0.42, -10, 10) * dt;
-    if (hb) yaw *= 1.22;
-    P.h += yaw * dt; P.yaw = yaw;
-    P.vx = fx * vf + rx * vr; P.vz = fz * vf + rz * vr;
+    const wheelbase = Math.max(2.2, S.wb);
+    const yawRate = (vf / wheelbase) * Math.tan(steerAngle) * (PH.yawK ?? 1);
+
+    // Querkräfte bauen sich mit der Geschwindigkeit auf. Bei Überlast rutschen
+    // die Reifen progressiv statt dass das Auto abrupt seine Richtung wechselt.
+    const lateralDemand = Math.abs(vf * yawRate);
+    const lateralLimit = Math.max(2.8, grip * (PH.heavy ? 1.65 : 2.05));
+    const tireUse = G.clamp(lateralLimit / Math.max(lateralLimit, lateralDemand), 0.18, 1);
+    let yaw = yawRate * tireUse;
+    const rearBreakaway = hb ? 0.30 : (tireUse < 0.72 ? (0.72 - tireUse) * 0.42 : 0);
+    vr *= Math.exp(-grip * (hb ? 0.18 : 0.82) * dt);
+    vr += G.clamp(-yaw * vf * rearBreakaway * 0.75, -8, 8) * dt;
+    if (hb) yaw *= 1.18;
+    P.h += yaw * dt;
+    P.yaw = yaw;
+
+    P.vx = fx * vf + rx * vr;
+    P.vz = fz * vf + rz * vr;
     P.slip = Math.abs(vr);
     const nx = P.x + P.vx * dt, nz = P.z + P.vz * dt;
     const sp = Math.hypot(P.vx, P.vz);
     if (free(nx, nz, P.h)) { P.x = nx; P.z = nz; }
-    else if (free(nx, P.z, P.h)) { P.x = nx; P.vz *= -0.2; P.vx *= 0.75; if (sp > 7) impact(sp * 0.5); }
-    else if (free(P.x, nz, P.h)) { P.z = nz; P.vx *= -0.2; P.vz *= 0.75; if (sp > 7) impact(sp * 0.5); }
-    else { if (sp > 4) impact(sp); P.vx *= -0.3; P.vz *= -0.3; if (!free(P.x, P.z, P.h)) P.h -= yaw * dt; }
+    else if (free(nx, P.z, P.h)) { P.x = nx; P.vz *= -0.16; P.vx *= 0.72; if (sp > 7) impact(sp * 0.48); }
+    else if (free(P.x, nz, P.h)) { P.z = nz; P.vx *= -0.16; P.vz *= 0.72; if (sp > 7) impact(sp * 0.48); }
+    else { if (sp > 4) impact(sp); P.vx *= -0.24; P.vz *= -0.24; if (!free(P.x, P.z, P.h)) P.h -= yaw * dt; }
+
     const gy = roadGroundY(P.x, P.z) + 0.13;
     const hf = roadGroundY(P.x + fx * 1.4, P.z + fz * 1.4), hr = roadGroundY(P.x - fx * 1.4, P.z - fz * 1.4);
     const hR = roadGroundY(P.x + rx * 0.8, P.z + rz * 0.8), hL = roadGroundY(P.x - rx * 0.8, P.z - rz * 0.8);
-    const lerp = Math.min(1, dt * 12);
-    P.y += (Math.max(gy, (hf + hr) / 2 + 0.13) - P.y) * lerp;
-    P.pitch += (Math.atan2(hf - hr, 2.8) - P.pitch) * lerp;
-    P.roll += (Math.atan2(hR - hL, 1.6) - P.roll) * lerp;
-    const lon = (vf - P.vf) / Math.max(dt, 1e-3); P.vf = vf;
-    const latA = vf * yaw;
-    const soft = PH.roll || 1;
-    P.bp += (G.clamp(lon * 0.0042 * soft, -0.045 * soft, 0.035 * soft) - P.bp) * Math.min(1, dt * 5);
-    P.br += (G.clamp(-latA * 0.0045 * soft, -0.05 * soft, 0.05 * soft) - P.br) * Math.min(1, dt * 5);
-    pc.root.position.set(P.x, P.y, P.z); pc.root.rotation.y = -P.h;
+    const suspension = 1 - Math.exp(-dt * 7.5);
+    P.y += (Math.max(gy, (hf + hr) / 2 + 0.13) - P.y) * suspension;
+    P.pitch += (Math.atan2(hf - hr, 2.8) - P.pitch) * suspension;
+    P.roll += (Math.atan2(hR - hL, 1.6) - P.roll) * suspension;
+
+    // Sichtbare Nick- und Wankbewegung durch Beschleunigen, Bremsen und Kurvenfahrt.
+    const longitudinalA = (vf - P.vf) / Math.max(dt, 1e-3);
+    const lateralA = vf * yaw;
+    P.vf = vf;
+    const body = PH.roll || 1;
+    const targetPitch = G.clamp(-longitudinalA * 0.0032 * body, -0.055 * body, 0.045 * body);
+    const targetRoll = G.clamp(-lateralA * 0.0042 * body, -0.065 * body, 0.065 * body);
+    P.bp += (targetPitch - P.bp) * Math.min(1, dt * 4.2);
+    P.br += (targetRoll - P.br) * Math.min(1, dt * 4.2);
+
+    pc.root.position.set(P.x, P.y, P.z);
+    pc.root.rotation.y = -P.h;
     pc.tilt.rotation.set(-P.roll, 0, P.pitch);
     pc.body.rotation.set(P.br, 0, P.bp);
     for (const w of pc.wheels) {
       w.spin.rotation.z -= (vf * dt) / S.R;
-      if (w.front) w.pivot.rotation.y = -ang * (w.steerK ?? 1);
-      // Einzelrad-Aufhängung: jedes Rad folgt Unebenheiten mit begrenztem Federweg.
+      if (w.front) w.pivot.rotation.y = -steerAngle * (w.steerK ?? 1);
       const wx = P.x + Math.cos(P.h) * w.pivot.position.x - Math.sin(P.h) * w.pivot.position.z;
       const wz = P.z + Math.sin(P.h) * w.pivot.position.x + Math.cos(P.h) * w.pivot.position.z;
-      const roadDelta = G.clamp(roadGroundY(wx, wz) - roadGroundY(P.x, P.z), -0.16, 0.16);
+      const roadDelta = G.clamp(roadGroundY(wx, wz) - roadGroundY(P.x, P.z), -0.19, 0.19);
       const targetSuspension = S.R + roadDelta;
-      w.suspensionY = (w.suspensionY ?? S.R) + (targetSuspension - (w.suspensionY ?? S.R)) * Math.min(1, dt * 10);
+      const springRate = PH.heavy ? 6.5 : 9.5;
+      w.suspensionY = (w.suspensionY ?? S.R) + (targetSuspension - (w.suspensionY ?? S.R)) * Math.min(1, dt * springRate);
       w.pivot.position.y = w.suspensionY;
     }
     pc.tailMat.emissiveIntensity = P.brake ? 6 : TIMES[ti].night ? 2.2 : 0.9;
