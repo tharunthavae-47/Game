@@ -82,7 +82,7 @@
    {
   id: 'f30',
   custom: 'glb',
-  glb: './models/bmw_328i_f30.glb',
+  glb: './models/2013_bmw_335i_gran_turismo_f34.glb',
   glbYaw: Math.PI / 2,
 
   name: 'BMW 328i',
