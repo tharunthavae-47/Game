@@ -945,6 +945,7 @@
     }
     if (W) W.water.material.uniforms.time.value += dt * 0.82;
     grade.uniforms.uTime.value = time % 10;
+    G.wind.value = (G.wind.value + dt) % 10000;
     renderer.shadowMap.needsUpdate = true;
     composer.render();
   }

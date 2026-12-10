@@ -92,6 +92,27 @@
     return m;
   };
 
+  // Wind sway for instanced vegetation: vertices bend more the higher they sit
+  // above `base`, with a per-instance phase so neighbouring plants move apart.
+  G.wind = { value: 0 };
+  G.sway = (m, base, amount, key) => {
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uWind = G.wind;
+      sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec3 swayOrigin = instanceMatrix[3].xyz;
+          float swayH = max(transformed.y - ${base.toFixed(2)}, 0.0);
+          float swayPh = uWind * 1.35 + swayOrigin.x * 0.043 + swayOrigin.z * 0.061;
+          float swayGust = 0.65 + 0.35 * sin(uWind * 0.37 + swayOrigin.x * 0.011);
+          float swayK = swayH * swayH * ${amount.toFixed(4)} * swayGust;
+          transformed.x += sin(swayPh) * swayK + sin(swayPh * 2.7 + transformed.z) * swayK * 0.18;
+          transformed.z += cos(swayPh * 0.83) * swayK * 0.7;
+        #endif`);
+    };
+    m.customProgramCacheKey = () => 'sway' + key;
+    return m;
+  };
+
   G.canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
   G.poiList = [
