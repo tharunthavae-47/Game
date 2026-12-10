@@ -79,22 +79,53 @@
       sound: { pulses: 2, cut: 560, gain: 0.065 },
       brand: 'citroen', gears: [0, 42, 75, 110, 145, 178, 205], redline: 4800, pops: 0,
     },
-    {
-      id: 'f30', name: 'BMW 328i', short: '328i', info: '245 PS · 350 Nm · 0–100 in 5,9 s · 250 km/h', plate: 'LU 328 30',
-      L: 4.624, W: 1.811, wb: 2.81, R: 0.33, tireW: 0.225, track: 1.54, xF: 1.572,
-      planP: 4.5, secN: 3.2, tumble: 0.06,
-      top: [[-2.312, 0.62], [-2.295, 0.83], [-2.21, 0.95], [-2.0, 0.99], [-1.5, 1.0], [-0.9, 0.98], [0.2, 0.95], [0.9, 0.91], [1.45, 0.85], [1.85, 0.78], [2.12, 0.71], [2.29, 0.62], [2.312, 0.5]],
-      bottom: [[-2.312, 0.42], [-2.2, 0.27], [-1.85, 0.21], [1.85, 0.2], [2.18, 0.24], [2.312, 0.35]],
-      cab: { x0: -1.62, x1: 1.0, roof: [[-1.62, 0.99], [-1.36, 1.17], [-0.95, 1.35], [-0.48, 1.42], [0.0, 1.43], [0.33, 1.4], [0.62, 1.27], [1.0, 0.92]], tR0: 0.2, tR1: 0.79, tC: 0.25, kink: 0.1, tA: 0.8, tB: 0.52 },
-      grille: { y: 0.6, w: 0.2, h: 0.125, gap: 0.118, chrome: true },
-      head: { y: 0.66, z: 0.56, w: 0.4, h: 0.11 }, tail: { y: 0.85, z: 0.62 },
-      plateF: 0.38, plateR: 0.74, exhaust: [[0.5, 0.3], [0.62, 0.3]], exhaustSides: [-1], wheel: 'silver', caliper: 0x3d4045, spokes: 10,
-      beltChrome: true,
-      colors: [['Saphirschwarz', 0x0b0d12], ['Alpinweiss', 0xe9ebec], ['Estorilblau', 0x1f3f8c], ['Mineralgrau', 0x5a5e63], ['Melbourne-Rot', 0x8c0f16]],
-      phys: { acc: 7.8, vmax: 69.4, grip: 8.3, hbGrip: 1.3, steer: 0.6, yawK: 1.0, roll: 1.0 },
-      sound: { pulses: 2, cut: 1200, gain: 0.065 },
-      brand: 'bmw', gears: [0, 55, 90, 125, 160, 195, 225, 250, 270], redline: 7000, pops: 0.05,
-    },
+   {
+  id: 'f30',
+  custom: 'glb',
+  glb: './models/bmw_328i_f30.glb',
+  glbYaw: Math.PI / 2,
+
+  name: 'BMW 328i',
+  short: '328i',
+  info: '245 PS · 350 Nm · 0–100 in 5,9 s · 250 km/h',
+  plate: 'LU 328 30',
+
+  L: 4.624,
+  W: 1.811,
+  wb: 2.81,
+  R: 0.33,
+  tireW: 0.225,
+  track: 1.54,
+  xF: 1.572,
+
+  eye: [-0.15, 0.98, -0.34],
+  lampY: 0.6,
+  camD: 0.4,
+
+  colors: [
+    ['Saphirschwarz', 0x0b0d12],
+    ['Alpinweiss', 0xe9ebec],
+    ['Estorilblau', 0x1f3f8c],
+    ['Mineralgrau', 0x5a5e63],
+    ['Melbourne-Rot', 0x8c0f16]
+  ],
+
+  phys: {
+    acc: 7.8,
+    vmax: 69.4,
+    grip: 8.3,
+    hbGrip: 1.3,
+    steer: 0.6,
+    yawK: 1.0,
+    roll: 1.0
+  },
+
+  sound: { pulses: 2, cut: 1200, gain: 0.065 },
+  brand: 'bmw',
+  gears: [0, 55, 90, 125, 160, 195, 225, 250],
+  redline: 7000,
+  pops: 0.05
+}
     
 {
   id: 'audir8',
