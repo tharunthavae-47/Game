@@ -301,11 +301,23 @@
       const mat = new T.MeshStandardMaterial({ map: tex, roughness: 0.96 });
       mat.onBeforeCompile = (sh) => {
         sh.uniforms.detailMap = { value: detail };
-        sh.vertexShader = 'varying vec2 vWXZ;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
-        sh.fragmentShader = 'uniform sampler2D detailMap;\nvarying vec2 vWXZ;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        sh.vertexShader = 'varying vec2 vWXZ;\nvarying float vUp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWXZ = (modelMatrix * vec4(transformed, 1.0)).xz;\nvUp = normalize(mat3(modelMatrix) * objectNormal).y;');
+        sh.fragmentShader = 'uniform sampler2D detailMap;\nvarying vec2 vWXZ;\nvarying float vUp;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
           vec3 dt = texture2D(detailMap, vWXZ * 0.22).rgb * 0.6 + texture2D(detailMap, vWXZ * 0.051).rgb * 0.4;
           float dl = dot(dt, vec3(0.333));
-          diffuseColor.rgb *= 0.5 + dl * 1.35;`);
+          diffuseColor.rgb *= 0.5 + dl * 1.35;
+          // Large, soft patches of lusher and drier meadow break up the uniform green.
+          float patchA = dot(texture2D(detailMap, vWXZ * 0.0041 + vec2(0.31, 0.77)).rgb, vec3(0.333));
+          float patchB = dot(texture2D(detailMap, vWXZ * 0.0113 + vec2(0.63, 0.12)).rgb, vec3(0.333));
+          float patchMix = smoothstep(0.28, 0.72, patchA * 0.65 + patchB * 0.35);
+          float greenness = clamp((diffuseColor.g / (max(diffuseColor.r, diffuseColor.b) + 0.001) - 1.0) * 4.0, 0.0, 1.0);
+          vec3 lush = diffuseColor.rgb * vec3(0.86, 1.06, 0.82);
+          vec3 dry = diffuseColor.rgb * vec3(1.14, 1.04, 0.80);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(lush, dry, patchMix), greenness * 0.85);
+          // Steep embankments show earth and stone instead of flat lawn.
+          float steep = smoothstep(0.93, 0.74, vUp);
+          vec3 earth = vec3(0.36, 0.31, 0.24) * (0.6 + dl * 0.9);
+          diffuseColor.rgb = mix(diffuseColor.rgb, earth, steep * greenness * 0.7);`);
       };
       const mesh = new T.Mesh(g, mat); mesh.receiveShadow = true; mesh.castShadow = true; world.add(mesh);
       out.groundTex = tex;
@@ -710,17 +722,22 @@
       classic: G.facadeGlow(new T.MeshStandardMaterial({ map: classicFacade, bumpMap: classicFacade, bumpScale: 0.045, vertexColors: true, roughness: 0.78, metalness: 0.015, side: T.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0 }), false),
       modern: G.facadeGlow(new T.MeshStandardMaterial({ map: modernFacade, bumpMap: modernFacade, bumpScale: 0.065, vertexColors: true, roughness: 0.48, metalness: 0.12, side: T.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0 }), false),
       shop: G.facadeGlow(new T.MeshStandardMaterial({ map: shopFacade, bumpMap: shopFacade, bumpScale: 0.05, vertexColors: true, roughness: 0.42, metalness: 0.08, side: T.DoubleSide, emissive: 0xffffff, emissiveIntensity: 0 }), true),
-      roof: G.antiTile(new T.MeshStandardMaterial({ name: 'roof', map: roofTexture, bumpMap: roofTexture, bumpScale: 0.11, vertexColors: true, roughness: 0.86, side: T.DoubleSide })),
-      flat: G.antiTile(new T.MeshStandardMaterial({ name: 'flat', map: concreteTexture, bumpMap: concreteTexture, bumpScale: 0.035, color: 0x8a8885, vertexColors: true, roughness: 0.93, side: T.DoubleSide })),
+      roof: G.antiTile(new T.MeshStandardMaterial({ name: 'roof', map: roofTexture, bumpMap: roofTexture, bumpScale: 0.025, color: new T.Color(1.38, 1.28, 1.22), vertexColors: true, roughness: 0.8, side: T.DoubleSide })),
+      flat: G.antiTile(new T.MeshStandardMaterial({ name: 'flat', map: concreteTexture, bumpMap: concreteTexture, bumpScale: 0.035, color: 0xa3a19c, vertexColors: true, roughness: 0.93, side: T.DoubleSide })),
       woodb: wood,
       detail: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.12, side: T.DoubleSide }),
+      // Stone trim: socles, cornices, floor bands, chimneys and rooftop plant.
+      trim: G.antiTile(new T.MeshStandardMaterial({ name: 'trim', map: concreteTexture, bumpMap: concreteTexture, bumpScale: 0.03, vertexColors: true, roughness: 0.88, side: T.DoubleSide })),
+      metal: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.55, side: T.DoubleSide }),
     };
     for (const k of ['old', 'classic', 'modern', 'shop']) facM[k].emissiveMap = null;
     const PAL = {
       old: [0xf3e9d2, 0xefd9a8, 0xe8c39a, 0xf2d5c4, 0xdfe6e3, 0xf4f1ea, 0xe9d8b0, 0xd9b99b, 0xc9d6c1, 0xf0c9a8],
       classic: [0xefe3c6, 0xe6d6b5, 0xf1ead8, 0xd8c7a6, 0xf3eee4],
       modern: [0xe8e8e6, 0xd8d8d4, 0xcfcac0, 0xe2ddd2, 0xbfc4c6, 0xd6d0c4],
-      roof: [0x9c4a32, 0x8a3f2b, 0xa65a3c, 0x7a3a28, 0x6b6a68, 0x8d5b45, 0x5e5b58],
+      // Multipliers over the terracotta tile texture: fresh, sun-bleached, weathered,
+      // sooty brown and two slate-like greys.
+      roof: [0xfff4ec, 0xf2e2d6, 0xe8d0c0, 0xd9c2b4, 0xc9b2a6, 0xb3a8a6, 0x9fa2a8],
     };
     const BB = bucketMap();
     // Separate, chunk-batched geometry for per-building architectural details.
@@ -750,6 +767,31 @@
       return o;
     }
     const triangulate = (pts) => { try { return T.ShapeUtils.triangulateShape(pts.map((p) => new T.Vector2(p[0], p[1])), []); } catch (e) { return []; } };
+    // Horizontal ledge projecting `out` metres from a wall edge between y0 and y1.
+    // Ends are stretched along the wall so neighbouring ledges close at corners.
+    const UP = [0, 1, 0], DOWN = [0, -1, 0];
+    function ledge(b, p, q, nn, tx, tz, y0, y1, out, col, withBottom) {
+      const ax = p[0] - tx * out, az = p[1] - tz * out, bx = q[0] + tx * out, bz = q[1] + tz * out;
+      const aox = ax + nn[0] * out, aoz = az + nn[2] * out, bOutX = bx + nn[0] * out, bOutZ = bz + nn[2] * out;
+      const L = Math.hypot(bx - ax, bz - az) / 3, H = (y1 - y0) / 3;
+      const shade = col.map((v) => v * 0.78);
+      quadV(b, [aox, y0, aoz], [bOutX, y0, bOutZ], [bOutX, y1, bOutZ], [aox, y1, aoz], nn, [[0, 0], [L, 0], [L, H], [0, H]], shade, col);
+      if (withBottom) quadV(b, [ax, y0, az], [bx, y0, bz], [bOutX, y0, bOutZ], [aox, y0, aoz], DOWN, [[0, 0], [L, 0], [L, 0.1], [0, 0.1]], shade, shade);
+      quadV(b, [aox, y1, aoz], [bOutX, y1, bOutZ], [bx, y1, bz], [ax, y1, az], UP, [[0, 0], [L, 0], [L, 0.1], [0, 0.1]], col, col);
+    }
+    // Upright box on an oriented footprint (no bottom face).
+    function prism(b, cx, cz, ux, uz, hu, hv, y0, y1, col, topCol = col) {
+      const vx = -uz, vz = ux;
+      const c = [[hu, hv], [-hu, hv], [-hu, -hv], [hu, -hv]].map(([u, v]) => [cx + ux * u + vx * v, cz + uz * u + vz * v]);
+      const H = (y1 - y0) / 3, sides = col.map((v) => v * 0.86);
+      for (let i = 0; i < 4; i++) {
+        const a = c[i], d = c[(i + 1) % 4], L = Math.hypot(d[0] - a[0], d[1] - a[1]) || 1;
+        let nx = (d[1] - a[1]) / L, nz = -(d[0] - a[0]) / L;
+        if (nx * ((a[0] + d[0]) / 2 - cx) + nz * ((a[1] + d[1]) / 2 - cz) < 0) { nx = -nx; nz = -nz; }
+        quadV(b, [a[0], y0, a[1]], [d[0], y0, d[1]], [d[0], y1, d[1]], [a[0], y1, a[1]], [nx, 0, nz], [[0, 0], [L / 3, 0], [L / 3, H], [0, H]], i % 2 ? sides : col, i % 2 ? sides : col);
+      }
+      quadV(b, [c[0][0], y1, c[0][1]], [c[1][0], y1, c[1][1]], [c[2][0], y1, c[2][1]], [c[3][0], y1, c[3][1]], UP, [[0, 0], [hu, 0], [hu, hv], [0, hv]], topCol, topCol);
+    }
 
     // Eigenes Landmark-Modell für den Bahnhof Luzern.
     const stationCenter = G.ll(47.0502, 8.3099);
@@ -769,6 +811,10 @@
       let tintHex = bcol >= 0 ? bcol : PAL[variant][Math.floor(hs2 * PAL[variant].length)];
       if (kind === 1 || kind === 2) tintHex = [0xd8cfbf, 0xc9c0b0, 0xe0d8c8][Math.floor(hs * 3)];
       const tint = hexRGB(tintHex), tintAO = tint.map((v) => v * 0.68);
+      const trimCol = tint.map((v) => Math.min(1, v * 1.08 + 0.04));
+      const socleCol = hexRGB([0x8e877b, 0x7c766d, 0x9a9184, 0x6f6c66][Math.floor(hs2 * 4)]);
+      const socleModern = hexRGB(hs < 0.5 ? 0x5d6064 : 0x8a8a86), copingCol = hexRGB(0x6d7378);
+      const fasciaCol = hexRGB([0x2c3238, 0x3b2f2a, 0x24384a, 0x4a3a2c][Math.floor(hs * 4)]);
       const gys = pts.map((p) => G.groundY(p[0], p[1]));
       const baseY = Math.min(...gys) - 1.5, topG = Math.max(...gys), wallTop = topG + h;
       const key = ck(cx, cz);
@@ -787,6 +833,23 @@
         }
         const yb = shop ? start : baseY;
         quadV(fb, [p[0], yb, p[1]], [q[0], yb, q[1]], [q[0], wallTop, q[1]], [p[0], wallTop, p[1]], nn, [[0, (yb - start) / fh], [bays, (yb - start) / fh], [bays, floors], [0, floors]], shop ? tint.map((v) => v * 0.85) : tintAO, tint);
+        if (A >= 45 && L > 1.6) {
+          const tx = dx / L, tz = dz / L, tb = DB.at('trim|' + key);
+          const historic = variant === 'old' || variant === 'classic' || kind === 1 || kind === 2;
+          // Stone socle grounds the building instead of the wall just vanishing into the terrain.
+          if (!shop) ledge(tb, p, q, nn, tx, tz, baseY, eg + (historic ? 0.85 : 0.5), 0.07, historic ? socleCol : socleModern, false);
+          // Shop fascia above the display windows.
+          else ledge(tb, p, q, nn, tx, tz, eg + 4.05, eg + 4.5, 0.16, fasciaCol, true);
+          if (historic && h >= 6) {
+            // Profiled main cornice under the eaves plus a floor band above the ground floor.
+            ledge(tb, p, q, nn, tx, tz, wallTop - 0.55, wallTop - 0.32, 0.12, trimCol, true);
+            ledge(tb, p, q, nn, tx, tz, wallTop - 0.32, wallTop - 0.04, 0.26, trimCol, true);
+            if (floors >= 3 && !shop) ledge(tb, p, q, nn, tx, tz, start + fh - 0.12, start + fh + 0.08, 0.09, trimCol, true);
+          } else if (h >= 6) {
+            // Modern buildings get a slim metal coping instead.
+            ledge(tb, p, q, nn, tx, tz, wallTop - 0.18, wallTop + 0.02, 0.06, copingCol, true);
+          }
+        }
         // Give buildings individual silhouettes: deterministic balconies, railings
         // and facade accents, all merged into one mesh per 300 m world chunk.
         const balconyChance = G.hash(bi * 19.73 + i * 5.17);
@@ -833,7 +896,8 @@
           }
         }
       }
-      const roofCol = hexRGB(rcol >= 0 ? rcol : PAL.roof[Math.floor(hs * PAL.roof.length)]);
+      // Mapped roof colours are lifted toward white, since they multiply a texture that is already coloured.
+      const roofCol = rcol >= 0 ? hexRGB(rcol).map((v) => 0.45 + v * 0.6) : hexRGB(PAL.roof[Math.floor(hs * PAL.roof.length)]);
       let flat = roofTag === 1 || A > 1500 || (variant === 'modern' && hs < 0.65 && A > 45) || (kind === 3 && A > 500);
       if (roofTag === 2 || kind === 1 || kind === 2 || (variant === 'old' && A < 1500)) flat = false;
       if (flat) {
@@ -842,6 +906,24 @@
         for (const t of tris) for (const k of t) V(fb, pts[k][0], wallTop, pts[k][1], 0, 1, 0, pts[k][0] * 0.25, pts[k][1] * 0.25, c);
         const pb = BB.at(variant + '|' + key);
         for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n], dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz); if (L < 0.05) continue; quadV(pb, [p[0], wallTop, p[1]], [q[0], wallTop, q[1]], [q[0], wallTop + 0.7, q[1]], [p[0], wallTop + 0.7, p[1]], [(sgn * dz) / L, 0, (-sgn * dx) / L], [[0.02, 0.03], [0.04, 0.03], [0.04, 0.05], [0.02, 0.05]], tint, tint); }
+        // Rooftop plant: ventilation units, a stair/lift housing and skylight boxes.
+        const ob = A > 90 ? obbOf(pts) : null;
+        if (ob && ob.hu > 3 && ob.hv > 2.5) {
+          const flatPoly = pts.flat(), mb = DB.at('metal|' + key), tb = DB.at('trim|' + key);
+          const units = Math.min(5, 1 + Math.floor(hs * 2 + A / 500));
+          for (let k = 0; k < units; k++) {
+            const r1 = G.hash(bi * 13.7 + k * 3.1), r2 = G.hash(bi * 5.9 + k * 7.3), r3 = G.hash(bi * 2.3 + k * 11.9);
+            const housing = k === 0 && A > 300;
+            const hu = housing ? 1.6 + r3 * 0.8 : 0.5 + r3 * 0.9, hv = housing ? 1.3 + r1 * 0.6 : 0.4 + r1 * 0.6;
+            const u = (r1 * 2 - 1) * Math.max(0, ob.hu - hu - 1.2), v = (r2 * 2 - 1) * Math.max(0, ob.hv - hv - 1.2);
+            const ux = ob.cx + ob.ux * u + ob.vx * v, uz = ob.cz + ob.uz * u + ob.vz * v;
+            let inside = pip(ux, uz, flatPoly);
+            for (const [su, sv] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) if (inside) inside = pip(ux + ob.ux * hu * su + ob.vx * hv * sv, uz + ob.uz * hu * su + ob.vz * hv * sv, flatPoly);
+            if (!inside) continue;
+            if (housing) prism(tb, ux, uz, ob.ux, ob.uz, hu, hv, wallTop, wallTop + 2.6, tint.map((c) => c * 0.92), hexRGB(0x8f8c87));
+            else prism(mb, ux, uz, ob.ux, ob.uz, hu, hv, wallTop, wallTop + 0.7 + r2 * 0.9, hexRGB(r3 < 0.5 ? 0xa9adb0 : 0x8d9296), hexRGB(0x7d8286));
+          }
+        }
       } else {
         const rb = BB.at('roof|' + key);
         const ob = obbOf(pts); const fill = ob ? A / (4 * ob.hu * ob.hv) : 0;
@@ -870,6 +952,25 @@
             const sl2 = Math.hypot(a - (a - inset), rise) / 3, vv = (p) => (p[0] * ob.vx + p[2] * ob.vz) / 3;
             face(rb, [p4, p1, r1], [[vv(p4), 0], [vv(p1), 0], [vv(r1), sl2]], roofCol, ob.cx, ob.cz);
             face(rb, [p2, p3, r2], [[vv(p2), 0], [vv(p3), 0], [vv(r2), sl2]], roofCol, ob.cx, ob.cz);
+          }
+          // Chimneys poke through the roof slopes of houses (not churches or halls).
+          if (kind !== 1 && kind !== 2 && A > 50 && A < 1400) {
+            const count = hs2 < 0.3 ? 2 : hs2 < 0.88 ? 1 : 0;
+            const roofAt = (u, v) => {
+              let y = ey + rise * (1 - Math.abs(v) / bb);
+              if (inset > 0) y = Math.min(y, ey + (rise * (a - Math.abs(u))) / inset);
+              return y;
+            };
+            const cb = DB.at('trim|' + key);
+            const chimneyCol = hexRGB(hs < 0.4 ? 0x8a5a48 : 0xb5ada0).map((c, ci) => c * (0.9 + tint[ci] * 0.1));
+            for (let k = 0; k < count; k++) {
+              const u = (G.hash(bi * 5.3 + k * 11.1) * 2 - 1) * Math.max(0, (gable ? ob.hu : ob.hu - inset * 0.6) * 0.62);
+              const v = (k % 2 ? 1 : -1) * bb * (0.18 + G.hash(bi * 2.1 + k) * 0.32);
+              const ccx = ob.cx + ob.ux * u + ob.vx * v, ccz = ob.cz + ob.uz * u + ob.vz * v;
+              const surf = roofAt(u, v), top = Math.max(surf + 1.1, ey + rise * 0.82) + hs * 0.5;
+              prism(cb, ccx, ccz, ob.ux, ob.uz, 0.36, 0.3, surf - 0.6, top, chimneyCol, hexRGB(0x3a3633));
+              prism(cb, ccx, ccz, ob.ux, ob.uz, 0.44, 0.38, top, top + 0.14, hexRGB(0x6b6863));
+            }
           }
         } else {
           const rise = G.clamp(Math.sqrt(A) * 0.3, 2, 7), ey = wallTop - 0.1;
@@ -994,41 +1095,114 @@
 
 
     const treeGroup = new T.Group(); world.add(treeGroup);
+    // Merges coloured parts into one vertex-coloured geometry. Foliage parts carry
+    // their crown centre and radius, so each crown is darker underneath and inside,
+    // sunlit at the top and slightly speckled — this reads as dense leaves rather
+    // than a flat-shaded ball. Blades fade from a dark root to a light tip.
     function mergeColored(parts) {
       const P = [], N = [], C = [];
-      for (const [geo, hex] of parts) { const g = geo.toNonIndexed(); const c = hexRGB(hex); const p = g.attributes.position.array, nn = g.attributes.normal.array; for (let i = 0; i < p.length; i += 3) { P.push(p[i], p[i + 1], p[i + 2]); N.push(nn[i], nn[i + 1], nn[i + 2]); const sh = 0.85 + Math.max(0, p[i + 1]) * 0.015; C.push(c[0] * sh, c[1] * sh, c[2] * sh); } }
+      for (const [geo, hex, opt] of parts) {
+        const g = geo.index ? geo.toNonIndexed() : geo; if (!g.attributes.normal) g.computeVertexNormals();
+        const c = hexRGB(hex); const p = g.attributes.position.array, nn = g.attributes.normal.array;
+        for (let i = 0; i < p.length; i += 3) {
+          const x = p[i], y = p[i + 1], z = p[i + 2];
+          P.push(x, y, z); N.push(nn[i], nn[i + 1], nn[i + 2]);
+          let r = c[0], gr = c[1], b = c[2];
+          if (opt && opt.crown) {
+            const [ccx, ccy, ccz, cr] = opt.crown;
+            const rel = G.clamp(((y - ccy) / cr) * 0.5 + 0.5, 0, 1);
+            const edge = G.clamp(Math.hypot(x - ccx, y - ccy, z - ccz) / cr, 0, 1.2);
+            const speck = 0.88 + G.hash(x * 12.9898 + y * 78.233 + z * 37.719) * 0.24;
+            const lit = (0.46 + rel * 0.42 + edge * 0.14 + Math.max(0, nn[i + 1]) * 0.08) * speck;
+            r *= lit * (1 + rel * 0.1); gr *= lit * (1 + rel * 0.04); b *= lit * (1 - rel * 0.14);
+          } else if (opt && opt.blade) {
+            const t = G.clamp(y / opt.blade, 0, 1), lit = 0.5 + t * 0.7;
+            r *= lit * (1 + t * 0.12); gr *= lit; b *= lit * (1 - t * 0.2);
+          } else {
+            const sh = 0.72 + Math.min(1, Math.max(0, y) * 0.08) * 0.28;
+            r *= sh; gr *= sh; b *= sh;
+          }
+          C.push(r, gr, b);
+        }
+      }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); return g;
     }
     const tr = (g, x, y, z) => { g.translate(x, y, z); return g; };
-    // Natural, layered silhouettes: irregular pine tiers and several overlapping
-    // deciduous crowns instead of a single low-poly ball.
-    const pineG = mergeColored([
-      [tr(new T.CylinderGeometry(0.13, 0.25, 8.8, 7), 0, 4.4, 0), 0x59412d],
-      [tr(new T.ConeGeometry(2.65, 4.0, 9, 2), 0, 3.0, 0), 0x29482a],
-      [tr(new T.ConeGeometry(2.25, 4.4, 9, 2), 0, 4.8, 0), 0x315331],
-      [tr(new T.ConeGeometry(1.75, 4.0, 9, 2), 0, 6.6, 0), 0x3a6037],
-      [tr(new T.ConeGeometry(1.2, 3.2, 8, 2), 0, 8.4, 0), 0x456b3b]
-    ]);
-    const makeCrown = (radius, seed) => {
-      const geo = new T.IcosahedronGeometry(radius, 1), p = geo.attributes.position;
-      for (let i = 0; i < p.count; i++) { const s = 0.82 + G.hash(seed + i * 1.37) * 0.34; p.setXYZ(i, p.getX(i) * s, p.getY(i) * s * 0.88, p.getZ(i) * s); }
+    // Lumpy foliage clump: an icosphere with noisy radius so silhouettes stay irregular.
+    const makeCrown = (radius, seed, detail = 1, squash = 0.88) => {
+      const geo = new T.IcosahedronGeometry(radius, detail), p = geo.attributes.position;
+      const off = new Map();
+      for (let i = 0; i < p.count; i++) {
+        // Seam-sharing vertices get identical offsets so the clump stays closed.
+        const k = p.getX(i).toFixed(3) + ',' + p.getY(i).toFixed(3) + ',' + p.getZ(i).toFixed(3);
+        if (!off.has(k)) off.set(k, 0.78 + G.hash(seed + off.size * 1.37) * 0.42);
+        const s = off.get(k); p.setXYZ(i, p.getX(i) * s, p.getY(i) * s * squash, p.getZ(i) * s);
+      }
       geo.computeVertexNormals(); return geo;
     };
+    const crown = (r, seed, x, y, z, hex, detail = 1, squash = 0.88) => [tr(makeCrown(r, seed, detail, squash), x, y, z), hex, { crown: [x, y, z, r * 1.05] }];
+    // Spruce tier: a cone whose rim is ragged and drooping like real branch ends.
+    const tier = (r, h, y, seed, hex) => {
+      const geo = new T.ConeGeometry(r, h, 9, 2), p = geo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const py = p.getY(i); if (py > h / 2 - 0.01) continue;
+        const a = Math.atan2(p.getZ(i), p.getX(i)), t = (h / 2 - py) / h;
+        const rag = 1 + (G.hash(seed + Math.round(a * 1.43) * 3.7) - 0.5) * 0.36 * t;
+        p.setXYZ(i, p.getX(i) * rag, py - t * t * 0.35 * rag, p.getZ(i) * rag);
+      }
+      geo.computeVertexNormals();
+      return [tr(geo, 0, y, 0), hex, { crown: [0, y - h * 0.15, 0, Math.max(r, h * 0.5)] }];
+    };
+    const pineG = mergeColored([
+      [tr(new T.CylinderGeometry(0.11, 0.27, 9.6, 7), 0, 4.8, 0), 0x4f3a29],
+      tier(2.9, 3.6, 2.7, 3, 0x2a472a),
+      tier(2.4, 3.5, 4.5, 7, 0x2f4f2e),
+      tier(1.9, 3.2, 6.2, 13, 0x375a34),
+      tier(1.35, 2.8, 7.8, 17, 0x40633a),
+      tier(0.8, 2.3, 9.3, 19, 0x47693d)
+    ]);
+    // Distant mountain forests keep the cheaper silhouette.
+    const pineFarG = mergeColored([
+      [tr(new T.CylinderGeometry(0.13, 0.25, 8.8, 6), 0, 4.4, 0), 0x59412d],
+      [tr(new T.ConeGeometry(2.65, 4.0, 8, 1), 0, 3.0, 0), 0x29482a, { crown: [0, 3, 0, 2.7] }],
+      [tr(new T.ConeGeometry(2.0, 4.4, 8, 1), 0, 5.2, 0), 0x315331, { crown: [0, 5.2, 0, 2.4] }],
+      [tr(new T.ConeGeometry(1.2, 3.2, 7, 1), 0, 7.8, 0), 0x456b3b, { crown: [0, 7.8, 0, 1.8] }]
+    ]);
+    const branch = (len, rad, x, y, z, rz, ry) => { const g = new T.CylinderGeometry(rad * 0.6, rad, len, 5); g.translate(0, len / 2, 0); g.rotateZ(rz); g.rotateY(ry); g.translate(x, y, z); return g; };
+    // Broad lime/maple type with a forked trunk and many overlapping clumps.
     const leafG = mergeColored([
-      [tr(new T.CylinderGeometry(0.17, 0.28, 4.1, 7), 0, 2.05, 0), 0x59412e],
-      [tr(makeCrown(2.65, 17), 0, 5.0, 0), 0x42632e],
-      [tr(makeCrown(1.95, 29), -1.55, 5.45, 0.45), 0x52763a],
-      [tr(makeCrown(1.85, 43), 1.45, 5.55, -0.5), 0x496d34],
-      [tr(makeCrown(1.55, 61), 0.15, 6.65, 1.15), 0x5b7d3e]
+      [tr(new T.CylinderGeometry(0.19, 0.32, 3.6, 7), 0, 1.8, 0), 0x55402e],
+      [branch(2.6, 0.16, 0, 3.2, 0, 0.62, 0.3), 0x55402e],
+      [branch(2.4, 0.15, 0, 3.3, 0, -0.58, -0.4), 0x55402e],
+      [branch(2.2, 0.13, 0, 3.4, 0, 0.5, 1.9), 0x55402e],
+      crown(2.55, 17, 0, 5.4, 0, 0x40612d),
+      crown(1.9, 29, -1.75, 5.2, 0.55, 0x4b6f35),
+      crown(1.85, 43, 1.65, 5.35, -0.6, 0x46693a),
+      crown(1.7, 61, 0.35, 5.0, 1.75, 0x4f7238, 0),
+      crown(1.65, 73, -0.4, 5.1, -1.7, 0x44672f, 0),
+      crown(1.6, 89, 0.1, 7.0, 0.3, 0x58793d),
+      crown(1.2, 97, -1.1, 6.6, -0.8, 0x52753a, 0)
+    ]);
+    // Slender birch/poplar type with a pale trunk and a tall, narrow crown.
+    const birchG = mergeColored([
+      [tr(new T.CylinderGeometry(0.11, 0.19, 6.2, 7), 0, 3.1, 0), 0xd9d3c7],
+      [tr(new T.CylinderGeometry(0.115, 0.13, 0.35, 7), 0, 1.6, 0), 0x2d2a27],
+      [tr(new T.CylinderGeometry(0.1, 0.12, 0.3, 7), 0, 3.4, 0), 0x2d2a27],
+      crown(1.6, 211, 0, 4.6, 0, 0x5a7d38, 1, 1.35),
+      crown(1.35, 223, 0.45, 6.4, -0.25, 0x638840, 1, 1.4),
+      crown(1.05, 233, -0.35, 7.9, 0.2, 0x6b9046, 0, 1.35),
+      crown(0.95, 241, -0.6, 5.6, 0.6, 0x587a37, 0, 1.2)
     ]);
     const bushG = mergeColored([
-      [tr(makeCrown(1.05, 101), 0, 0.8, 0), 0x416b32],
-      [tr(makeCrown(0.82, 117), -0.72, 0.62, 0.22), 0x527c39],
-      [tr(makeCrown(0.9, 131), 0.68, 0.66, -0.18), 0x477238],
-      [tr(makeCrown(0.68, 149), 0.05, 1.25, 0.58), 0x5c8240]
+      crown(1.05, 101, 0, 0.8, 0, 0x3f6830),
+      crown(0.82, 117, -0.72, 0.62, 0.22, 0x4f7937, 0),
+      crown(0.9, 131, 0.68, 0.66, -0.18, 0x456f36, 0),
+      crown(0.68, 149, 0.05, 1.25, 0.58, 0x5a803e, 0),
+      crown(0.6, 157, -0.3, 1.2, -0.5, 0x527a3a, 0)
     ]);
-    const treeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 });
-    const bushMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.98 });
+    const treeMat = G.sway(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 2.2, 0.0042, 'tree');
+    const bushMat = G.sway(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), 0.25, 0.016, 'bush');
+    const flowerMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
     const treeChunks = new Map(), bushChunks = new Map();
     const addTree = (x, z, kindT, s) => { const k = kindT + '|' + Math.floor(x / 600) + ',' + Math.floor(z / 600); if (!treeChunks.has(k)) treeChunks.set(k, []); treeChunks.get(k).push([x, G.groundY(x, z) - 0.2, z, s, G.hash(x * 0.37 + z)]); };
     const forestArea = D.forests.map((f) => { let a = 0; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) a += f[j] * f[i + 1] - f[i] * f[j + 1]; return Math.abs(a / 2); });
@@ -1036,19 +1210,19 @@
     D.forests.forEach((f, fi) => {
       let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9; for (let k = 0; k < f.length; k += 2) { mnx = Math.min(mnx, f[k]); mxx = Math.max(mxx, f[k]); mnz = Math.min(mnz, f[k + 1]); mxz = Math.max(mxz, f[k + 1]); }
       const want = Math.round(forestArea[fi] * density); let got = 0, tries = 0;
-      while (got < want && tries < want * 4) { tries++; const x = mnx + G.hash(fi * 91.7 + tries * 1.31) * (mxx - mnx), z = mnz + G.hash(fi * 13.3 + tries * 2.77) * (mxz - mnz); if (!pip(x, z, f)) continue; const c = G.inNear(x, z) && x > CB.x0 && x < CB.x1 && z > CB.z0 && z < CB.z1 ? G.cell(x, z) : 1; if (c !== 1) continue; addTree(x, z, G.hash(x + z * 3.1) < 0.7 ? 'p' : 'l', 0.8 + G.hash(x * 1.1 + z) * 0.6); block(x, z, 0); got++; }
+      while (got < want && tries < want * 4) { tries++; const x = mnx + G.hash(fi * 91.7 + tries * 1.31) * (mxx - mnx), z = mnz + G.hash(fi * 13.3 + tries * 2.77) * (mxz - mnz); if (!pip(x, z, f)) continue; const c = G.inNear(x, z) && x > CB.x0 && x < CB.x1 && z > CB.z0 && z < CB.z1 ? G.cell(x, z) : 1; if (c !== 1) continue; const sp = G.hash(x + z * 3.1); addTree(x, z, sp < 0.62 ? 'p' : sp < 0.88 ? 'l' : 'b', 0.8 + G.hash(x * 1.1 + z) * 0.6); block(x, z, 0); got++; }
     });
     D.parks.forEach((f, fi) => {
       let mnx = 1e9, mxx = -1e9, mnz = 1e9, mxz = -1e9; for (let k = 0; k < f.length; k += 2) { mnx = Math.min(mnx, f[k]); mxx = Math.max(mxx, f[k]); mnz = Math.min(mnz, f[k + 1]); mxz = Math.max(mxz, f[k + 1]); }
       const want = Math.min(60, Math.round(((mxx - mnx) * (mxz - mnz)) / 320));
-      for (let t = 0; t < want * 3; t++) { const x = mnx + G.hash(fi * 5.7 + t * 1.9) * (mxx - mnx), z = mnz + G.hash(fi * 8.1 + t * 2.3) * (mxz - mnz); if (!pip(x, z, f) || G.cell(x, z) !== 1) continue; addTree(x, z, 'l', 0.9 + G.hash(t + fi) * 0.5); block(x, z, 0); }
+      for (let t = 0; t < want * 3; t++) { const x = mnx + G.hash(fi * 5.7 + t * 1.9) * (mxx - mnx), z = mnz + G.hash(fi * 8.1 + t * 2.3) * (mxz - mnz); if (!pip(x, z, f) || G.cell(x, z) !== 1) continue; addTree(x, z, G.hash(t * 3.3 + fi) < 0.72 ? 'l' : 'b', 0.9 + G.hash(t + fi) * 0.5); block(x, z, 0); }
     });
     for (let t = 0, placed = 0; t < 60000 && placed < 6000; t++) {
       const ang = G.hash(t * 1.17) * Math.PI * 2, r = 3800 + G.hash(t * 2.31) * 6000, x = Math.cos(ang) * r, z = Math.sin(ang) * r;
       if (G.inNear(x, z)) continue;
       const h = G.sampleArr(G.far, G.far.h, x, z); if (h < 3 || h > 1300) continue;
       if (G.fbm(x * 0.0009, z * 0.0009) < 0.55) continue;
-      addTree(x, z, 'p', 1.6 + G.hash(t) * 0.8); placed++;
+      addTree(x, z, 'f', 1.6 + G.hash(t) * 0.8); placed++;
     }
     // Scatter understory shrubs and meadow tufts only on walkable green cells.
     // They are instanced in batches to keep draw calls and mobile cost controlled.
@@ -1077,35 +1251,45 @@
     }
     const m4 = new T.Matrix4(), q4 = new T.Quaternion(), s4 = new T.Vector3(), p4 = new T.Vector3(), yAx = new T.Vector3(0, 1, 0), tc = new T.Color();
     for (const [k, list] of treeChunks) {
-      const im = new T.InstancedMesh(k[0] === 'p' ? pineG : leafG, treeMat, list.length);
-      list.forEach((t, i) => { q4.setFromAxisAngle(yAx, t[4] * 6.28); s4.set(t[3], t[3] * (0.9 + t[4] * 0.3), t[3]); p4.set(t[0], t[1], t[2]); m4.compose(p4, q4, s4); im.setMatrixAt(i, m4); tc.setHSL(0.25 + t[4] * 0.06, 0.38, 0.68 + t[4] * 0.2); im.setColorAt(i, tc); });
+      const geoFor = { p: pineG, f: pineFarG, l: leafG, b: birchG };
+      const im = new T.InstancedMesh(geoFor[k[0]] || leafG, treeMat, list.length);
+      // Instance tint stays near white so trunks keep their colour; only foliage
+      // brightness and warmth vary from tree to tree.
+      list.forEach((t, i) => { q4.setFromAxisAngle(yAx, t[4] * 6.28); s4.set(t[3], t[3] * (0.9 + t[4] * 0.3), t[3]); p4.set(t[0], t[1], t[2]); m4.compose(p4, q4, s4); im.setMatrixAt(i, m4); const v = 0.9 + G.hash(t[4] * 91.3) * 0.22, w = G.hash(t[4] * 47.1) * 2 - 1; tc.setRGB(v * (1 + w * 0.07), v, v * (1 - w * 0.1)); im.setColorAt(i, tc); });
       im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); treeGroup.add(im);
     }
     for (const list of bushChunks.values()) {
       const im = new T.InstancedMesh(bushG, bushMat, list.length);
-      list.forEach((t, i) => { q4.setFromAxisAngle(yAx, t[4] * 6.28); s4.set(t[3], t[3] * (0.82 + t[4] * 0.22), t[3]); p4.set(t[0], t[1], t[2]); m4.compose(p4, q4, s4); im.setMatrixAt(i, m4); tc.setHSL(0.25 + t[4] * 0.045, 0.42, 0.62 + t[4] * 0.18); im.setColorAt(i, tc); });
+      list.forEach((t, i) => { q4.setFromAxisAngle(yAx, t[4] * 6.28); s4.set(t[3], t[3] * (0.82 + t[4] * 0.22), t[3]); p4.set(t[0], t[1], t[2]); m4.compose(p4, q4, s4); im.setMatrixAt(i, m4); const v = 0.88 + t[4] * 0.24; tc.setRGB(v * (0.96 + t[4] * 0.1), v, v * 0.92); im.setColorAt(i, tc); });
       im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); treeGroup.add(im);
     }
-    const grassBlade = (angle, x, z) => { const g = new T.PlaneGeometry(0.18, 0.82, 1, 2); g.translate(0, 0.41, 0); g.rotateY(angle); g.translate(x, 0, z); return g; };
+    // Tapered, slightly leaning blades fanned around the tuft centre.
+    const grassBlade = (angle, x, z, h, lean) => {
+      const g = new T.PlaneGeometry(0.16, h, 1, 3), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const t = (p.getY(i) + h / 2) / h; p.setX(i, p.getX(i) * (1 - t * 0.85)); p.setZ(i, t * t * lean); }
+      g.translate(0, h / 2, 0); g.rotateY(angle); g.translate(x, 0, z); return g;
+    };
     const grassGeo = mergeColored([
-      [grassBlade(0, 0, 0), 0x527d35],
-      [grassBlade(1.05, 0.04, 0.02), 0x6b9141],
-      [grassBlade(2.1, -0.04, -0.02), 0x78984a],
-      [grassBlade(3.15, 0.01, -0.04), 0x456d31]
+      [grassBlade(0, 0, 0, 0.86, 0.12), 0x527d35, { blade: 0.86 }],
+      [grassBlade(1.05, 0.04, 0.02, 0.74, 0.16), 0x6b9141, { blade: 0.74 }],
+      [grassBlade(2.1, -0.04, -0.02, 0.92, 0.1), 0x78984a, { blade: 0.92 }],
+      [grassBlade(3.15, 0.01, -0.04, 0.68, 0.18), 0x456d31, { blade: 0.68 }],
+      [grassBlade(4.2, 0.05, -0.03, 0.8, 0.14), 0x628a3c, { blade: 0.8 }],
+      [grassBlade(5.25, -0.03, 0.05, 0.62, 0.2), 0x7a9a4c, { blade: 0.62 }]
     ]);
-    const grassMat = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 });
+    const grassMat = G.sway(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 1 }), 0.0, 0.11, 'grass');
     if (grassPoints.length) {
       const grass = new T.InstancedMesh(grassGeo, grassMat, grassPoints.length);
-      grassPoints.forEach((t, i) => { q4.setFromAxisAngle(yAx, t[4] * 6.28); s4.set(t[3], t[3], t[3]); p4.set(t[0], t[1], t[2]); m4.compose(p4, q4, s4); grass.setMatrixAt(i, m4); tc.setHSL(0.25 + t[4] * 0.05, 0.48, 0.58 + t[4] * 0.2); grass.setColorAt(i, tc); });
+      grassPoints.forEach((t, i) => { q4.setFromAxisAngle(yAx, t[4] * 6.28); s4.set(t[3], t[3], t[3]); p4.set(t[0], t[1], t[2]); m4.compose(p4, q4, s4); grass.setMatrixAt(i, m4); const v = 0.86 + t[4] * 0.26; tc.setRGB(v * (0.95 + t[4] * 0.14), v, v * 0.9); grass.setColorAt(i, tc); });
       grass.castShadow = false; grass.receiveShadow = false; grass.computeBoundingSphere(); treeGroup.add(grass);
     }
 
     // Parkränder erhalten niedrige, dicht bewachsene Hecken. Die Segmente
     // folgen den vorhandenen Grünflächen-Umrissen; Strassen und Gebäude bleiben frei.
     const hedgeGeo = mergeColored([
-      [tr(new T.IcosahedronGeometry(0.82, 1), 0, 0.58, 0), 0x365c2b],
-      [tr(new T.IcosahedronGeometry(0.66, 1), -0.58, 0.48, 0.08), 0x477238],
-      [tr(new T.IcosahedronGeometry(0.68, 1), 0.58, 0.5, -0.06), 0x416a31]
+      crown(0.82, 307, 0, 0.58, 0, 0x3a622e),
+      crown(0.66, 311, -0.58, 0.48, 0.08, 0x4a7539, 0),
+      crown(0.68, 317, 0.58, 0.5, -0.06, 0x446d33, 0)
     ]);
     const hedgeList = [];
     for (let fi = 0; fi < D.parks.length; fi++) {
@@ -1132,7 +1316,7 @@
       hedgeList.forEach((h, i) => {
         q4.setFromAxisAngle(yAx, h[3]); s4.set(1.9, 0.78 + h[4] * 0.18, 0.78);
         p4.set(h[0], h[1], h[2]); m4.compose(p4, q4, s4); hedges.setMatrixAt(i, m4);
-        tc.setHSL(0.25 + h[4] * 0.035, 0.43, 0.57 + h[4] * 0.12); hedges.setColorAt(i, tc);
+        const v = 0.86 + h[4] * 0.18; tc.setRGB(v, v, v * 0.94); hedges.setColorAt(i, tc);
       });
       hedges.castShadow = true; hedges.receiveShadow = true; hedges.computeBoundingSphere(); treeGroup.add(hedges);
     }
@@ -1160,7 +1344,7 @@
       }
     }
     if (flowerPoints.length) {
-      const flowers = new T.InstancedMesh(flowerGeo, treeMat, flowerPoints.length);
+      const flowers = new T.InstancedMesh(flowerGeo, flowerMat, flowerPoints.length);
       flowerPoints.forEach((f, i) => {
         q4.setFromAxisAngle(yAx, f[4] * 6.28); s4.set(f[3], f[3], f[3]);
         p4.set(f[0], f[1], f[2]); m4.compose(p4, q4, s4); flowers.setMatrixAt(i, m4);
@@ -1170,8 +1354,16 @@
     }
 
     // Dezente Natursteine an Grünflächenrändern sorgen für mehr Maßstab und Tiefe.
-    const rockGeo = new T.IcosahedronGeometry(0.55, 1);
-    const rockMat = new T.MeshStandardMaterial({ color: 0x77776c, roughness: 0.98 });
+    // Faceted boulders with weathered grey sides and a mossy top.
+    const rockGeo = (() => {
+      const g = makeCrown(0.55, 401, 1, 0.9), p = g.attributes.position, col = [];
+      for (let i = 0; i < p.count; i++) {
+        const y = p.getY(i), moss = G.clamp((y - 0.12) / 0.35, 0, 1), n = 0.82 + G.hash(i * 3.17 + y * 41.3) * 0.3;
+        col.push((0.47 * (1 - moss) + 0.33 * moss) * n, (0.46 * (1 - moss) + 0.42 * moss) * n, (0.42 * (1 - moss) + 0.22 * moss) * n);
+      }
+      g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+    })();
+    const rockMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, flatShading: true });
     const rockPoints = [];
     for (let t = 0; t < 3200 && rockPoints.length < 650; t++) {
       const seed = t * 17.31, ang = G.hash(seed) * Math.PI * 2, r = 5 + G.hash(seed + 3) * 55;
