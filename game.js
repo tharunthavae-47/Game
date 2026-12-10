@@ -193,9 +193,18 @@
   const traffic = [];
   const TCOL = [0xe6e6e4, 0x1a1c20, 0x7c8087, 0x2b3f6b, 0x8a1c1c, 0xb9b3a6, 0x395a3f, 0x4a4f56];
   function spawnAI(c) {
-    const pool = W.roads.filter((r) => r.type <= 3);
+    // Ignore incomplete map-road fragments: every segment needs two valid points.
+    const pool = W.roads.filter((r) => r && r.type <= 3 && Array.isArray(r.pts) &&
+      r.pts.length >= 2 && r.pts.every((p) => Array.isArray(p) && p.length >= 2 &&
+        Number.isFinite(p[0]) && Number.isFinite(p[1])));
+    if (!pool.length) {
+      c.road = null; c.disabled = true;
+      if (c.car) c.car.root.visible = false;
+      return;
+    }
     const r = pool[Math.floor(Math.random() * pool.length)];
-    c.road = r; c.dir = Math.random() < 0.5 ? 1 : -1; c.seg = Math.floor(Math.random() * (r.pts.length - 1)); c.t = 0;
+    c.disabled = false; c.road = r; c.dir = Math.random() < 0.5 ? 1 : -1;
+    c.seg = Math.floor(Math.random() * (r.pts.length - 1)); c.t = 0;
     c.speed = 0; c.target = 8 + Math.random() * 6;
   }
   function buildTraffic() {
@@ -209,7 +218,15 @@
   }
   function segAB(c) { const p = c.road.pts; return c.dir > 0 ? [p[c.seg], p[c.seg + 1]] : [p[c.seg + 1], p[c.seg]]; }
   function updateAI(c, dt) {
-    let [a, b] = segAB(c); let L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 0.01;
+    if (c.disabled || !c.road || !Array.isArray(c.road.pts) || c.road.pts.length < 2) {
+      spawnAI(c);
+      if (c.disabled) return;
+    }
+    if (!c.road.pts[c.seg] || !c.road.pts[c.seg + 1]) { spawnAI(c); if (c.disabled) return; }
+    let [a, b] = segAB(c);
+    if (!a || !b) { spawnAI(c); if (c.disabled) return; [a, b] = segAB(c); }
+    if (!a || !b) return;
+    let L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 0.01;
     const fx = (b[0] - a[0]) / L, fz = (b[1] - a[1]) / L;
     const px = a[0] + fx * c.t, pz = a[1] + fz * c.t;
     const dx = P.x - px, dz = P.z - pz, along = dx * fx + dz * fz, lat = dx * -fz + dz * fx;
@@ -791,14 +808,17 @@
     const carsEl = $('cars'), colsEl = $('colors');
     const renderColors = () => {
       colsEl.innerHTML = '';
-      G.CARS[carIdx].colors.forEach(([n, hex, kind], i) => {
+      const colors = Array.isArray(G.CARS[carIdx].colors) && G.CARS[carIdx].colors.length
+        ? G.CARS[carIdx].colors : [['Standard', 0x333333]];
+      if (colorIdx >= colors.length) colorIdx = 0;
+      colors.forEach(([n, hex, kind], i) => {
         const b = document.createElement('button'); b.className = 'swatch';
         b.style.background = kind === 'camo' ? 'conic-gradient(#4a5636 0 25%, #2f3b25 0 45%, #5b3f2c 0 70%, #1b1d18 0 85%, #4a5636 0)' : '#' + hex.toString(16).padStart(6, '0');
         b.setAttribute('aria-label', n); b.setAttribute('aria-pressed', String(i === colorIdx)); b.title = n;
         b.onclick = () => { colorIdx = i; renderColors(); makePlayer(); $('colorName').textContent = n; };
         colsEl.appendChild(b);
       });
-      $('colorName').textContent = G.CARS[carIdx].colors[colorIdx][0];
+      $('colorName').textContent = colors[colorIdx]?.[0] || 'Standard';
     };
     carsEl.innerHTML = '';
     G.CARS.forEach((c, i) => {
