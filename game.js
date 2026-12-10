@@ -216,7 +216,11 @@
       const c = { car, spec }; spawnAI(c); traffic.push(c);
     }
   }
-  function segAB(c) { const p = c.road.pts; return c.dir > 0 ? [p[c.seg], p[c.seg + 1]] : [p[c.seg + 1], p[c.seg]]; }
+  function segAB(c) {
+    const p = c && c.road && Array.isArray(c.road.pts) ? c.road.pts : [];
+    if (!Number.isInteger(c.seg) || c.seg < 0 || c.seg >= p.length - 1) return [null, null];
+    return c.dir > 0 ? [p[c.seg], p[c.seg + 1]] : [p[c.seg + 1], p[c.seg]];
+  }
   function updateAI(c, dt) {
     if (c.disabled || !c.road || !Array.isArray(c.road.pts) || c.road.pts.length < 2) {
       spawnAI(c);
@@ -225,7 +229,7 @@
     if (!c.road.pts[c.seg] || !c.road.pts[c.seg + 1]) { spawnAI(c); if (c.disabled) return; }
     let [a, b] = segAB(c);
     if (!a || !b) { spawnAI(c); if (c.disabled) return; [a, b] = segAB(c); }
-    if (!a || !b) return;
+    if (!a || !b || !Number.isFinite(a[0]) || !Number.isFinite(a[1]) || !Number.isFinite(b[0]) || !Number.isFinite(b[1])) return;
     let L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 0.01;
     const fx = (b[0] - a[0]) / L, fz = (b[1] - a[1]) / L;
     const px = a[0] + fx * c.t, pz = a[1] + fz * c.t;
@@ -240,8 +244,17 @@
       rem -= L - c.t; c.t = 0; c.seg += c.dir;
       if (c.seg < 0 || c.seg > c.road.pts.length - 2) {
         const end = c.dir > 0 ? c.road.pts[c.road.pts.length - 1] : c.road.pts[0];
-        const opts = (W.graph.get(W.gk(end)) || []).filter((o) => o.road !== c.road.idx && W.roads[o.road].type <= 4);
-        if (opts.length) { const o = opts[Math.floor(Math.random() * opts.length)]; c.road = W.roads[o.road]; c.dir = o.start ? 1 : -1; c.seg = o.start ? 0 : c.road.pts.length - 2; }
+        const opts = (W.graph.get(W.gk(end)) || []).filter((o) => {
+          const road = W.roads[o.road];
+          return road && road !== c.road && road.type <= 4 && Array.isArray(road.pts) &&
+            road.pts.length >= 2 && road.pts.every((p) => Array.isArray(p) && p.length >= 2 &&
+              Number.isFinite(p[0]) && Number.isFinite(p[1]));
+        });
+        if (opts.length) {
+          const o = opts[Math.floor(Math.random() * opts.length)];
+          c.road = W.roads[o.road]; c.dir = o.start ? 1 : -1;
+          c.seg = o.start ? 0 : c.road.pts.length - 2;
+        }
         else { c.dir = -c.dir; c.seg += c.dir; c.seg = G.clamp(c.seg, 0, c.road.pts.length - 2); }
       }
     }
@@ -558,9 +571,20 @@
   }
   function resetToRoad() {
     let best = null, bd = 1e18;
-    for (const r of W.roads) { if (r.type > 4) continue; for (let i = 0; i < r.pts.length - 1; i++) { const p = r.pts[i], d = (p[0] - P.x) ** 2 + (p[1] - P.z) ** 2; if (d < bd) { bd = d; best = [p, r.pts[i + 1]]; } } }
-    if (!best) return;
-    P.x = best[0][0]; P.z = best[0][1]; P.h = Math.atan2(best[1][1] - best[0][1], best[1][0] - best[0][0]); P.vx = P.vz = 0; P.y = roadGroundY(P.x, P.z) + 0.13;
+    for (const r of W.roads || []) {
+      if (!r || r.type > 4 || !Array.isArray(r.pts) || r.pts.length < 2) continue;
+      for (let i = 0; i < r.pts.length - 1; i++) {
+        const p = r.pts[i], q = r.pts[i + 1];
+        if (!Array.isArray(p) || !Array.isArray(q) || !Number.isFinite(p[0]) ||
+            !Number.isFinite(p[1]) || !Number.isFinite(q[0]) || !Number.isFinite(q[1])) continue;
+        const d = (p[0] - P.x) ** 2 + (p[1] - P.z) ** 2;
+        if (d < bd) { bd = d; best = [p, q]; }
+      }
+    }
+    if (!best) { toast('Keine gültige Strasse gefunden'); return; }
+    P.x = best[0][0]; P.z = best[0][1];
+    P.h = Math.atan2(best[1][1] - best[0][1], best[1][0] - best[0][0]);
+    P.vx = P.vz = 0; P.y = roadGroundY(P.x, P.z) + 0.13;
     camYaw = P.h; toast('Zurück auf der Strasse');
   }
 
