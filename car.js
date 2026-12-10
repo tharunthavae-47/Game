@@ -410,7 +410,13 @@
       envMapIntensity: 1.35, side: T.DoubleSide
     });
   };
-  G.specPaint = (S, i) => G.paintMat(S.colors[i][1], S.colors[i][2]);
+  G.specPaint = (S, i) => {
+    const colors = Array.isArray(S && S.colors) && S.colors.length ? S.colors : [['Standard', 0x333333]];
+    const index = Number.isInteger(i) && i >= 0 && i < colors.length ? i : 0;
+    const color = colors[index];
+    const hex = Array.isArray(color) && Number.isFinite(color[1]) ? color[1] : 0x333333;
+    return G.paintMat(hex, Array.isArray(color) ? color[2] : undefined);
+  };
 
   function plateTexture(text, mil) {
     const c = G.canvas(512, 112), x = c.getContext('2d');
