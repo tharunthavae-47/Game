@@ -333,9 +333,14 @@
           vec3 dry = diffuseColor.rgb * vec3(1.14, 1.04, 0.80);
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(lush, dry, patchMix), greenness * 0.85);
           // Steep embankments show earth and stone instead of flat lawn.
-          float steep = smoothstep(0.93, 0.74, vUp);
+          // Embankments next to roads are grassy; bare earth only shows on near-vertical cuts.
+          float embank = smoothstep(0.995, 0.93, vUp);
+          vec3 turf = vec3(0.30, 0.46, 0.17) * (0.55 + dl * 1.1);
+          turf = mix(turf, turf * vec3(1.18, 1.0, 0.78), patchMix * 0.6);
+          diffuseColor.rgb = mix(diffuseColor.rgb, turf, embank * 0.92);
+          float cliff = smoothstep(0.72, 0.5, vUp);
           vec3 earth = vec3(0.36, 0.31, 0.24) * (0.6 + dl * 0.9);
-          diffuseColor.rgb = mix(diffuseColor.rgb, earth, steep * greenness * 0.7);`);
+          diffuseColor.rgb = mix(diffuseColor.rgb, earth, cliff * 0.6);`);
       };
       const mesh = new T.Mesh(g, mat); mesh.receiveShadow = true; mesh.castShadow = true; world.add(mesh);
       out.groundTex = tex;
