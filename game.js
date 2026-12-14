@@ -108,11 +108,11 @@
   // Animationen werden über ihren Namen erkannt (z. B. "Idle", "Walk", "Run").
   const CHARACTER = {
     glb: './models/character.glb',
-    height: 1.8,
+    height: 1.7,
     yaw: Math.PI / 2,
     clips: { idle: /idle|stand|breath/i, walk: /walk/i, run: /run|sprint|jog/i },
   };
-  const walker = { x: 0, z: 0, y: 0, h: 0, speed: 0, root: new T.Group(), legs: [], arms: [], fallback: new T.Group(), mixer: null, actions: {}, current: null };
+  const walker = { x: 0, z: 0, y: 0, h: 0, speed: 0, root: new T.Group(), legs: [], arms: [], fallback: new T.Group(), mixer: null, rig: null, actions: {}, current: null };
   walker.fallback.rotation.y = Math.PI / 2;
   walker.root.add(walker.fallback);
   {
@@ -139,7 +139,8 @@
     const model = gltf.scene;
     model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false; } });
     const holder = new T.Group(); holder.rotation.y = CHARACTER.yaw; holder.add(model);
-    const box = new T.Box3().setFromObject(model), size = box.getSize(new T.Vector3());
+    model.updateMatrixWorld(true);
+    const box = new T.Box3().setFromObject(model, true), size = box.getSize(new T.Vector3());
     const scale = size.y > 0 ? CHARACTER.height / size.y : 1;
     model.scale.setScalar(scale);
     const center = box.getCenter(new T.Vector3());
@@ -154,8 +155,95 @@
         if (clip) walker.actions[name] = walker.mixer.clipAction(clip);
       }
       if (!walker.actions.walk && !walker.actions.idle && !walker.actions.run) walker.actions.walk = walker.mixer.clipAction(gltf.animations[0]);
+    } else {
+      walker.rig = buildGaitRig(model, holder);
     }
   }, undefined, () => console.info('Kein eigener Charakter unter', CHARACTER.glb, '– Ersatzfigur wird verwendet.'));
+  // Prozedurale Geh-/Lauf-Animation für Modelle mit Skelett (Biped-Namen) aber ohne eigene Animationsclips.
+  // Alle Rotationen laufen um feste Achsen des Charakters (vorne, oben, seitlich), unabhängig von den Bone-Achsen der Datei.
+  function buildGaitRig(model, holder) {
+    const find = (re) => { let hit = null; model.traverse((o) => { if (!hit && o.isBone && re.test(o.name.toLowerCase().replace(/\s+/g, '_'))) hit = o; }); return hit; };
+    const side = (s) => ({
+      thigh: find(new RegExp('^bip001_' + s + '_thigh_\\d+$')), calf: find(new RegExp('^bip001_' + s + '_calf_\\d+$')),
+      foot: find(new RegExp('^bip001_' + s + '_foot_\\d+$')), toe: find(new RegExp('^bip001_' + s + '_toe0_\\d+$')),
+      arm: find(new RegExp('^bip001_' + s + '_upperarm_\\d+$')), fore: find(new RegExp('^bip001_' + s + '_forearm_\\d+$')),
+    });
+    const L = side('l'), R = side('r');
+    const spine = [find(/^bip001_spine_\d+$/), find(/^bip001_spine1_\d+$/), find(/^bip001_spine2_\d+$/)];
+    if (![L.thigh, L.calf, L.foot, R.thigh, R.calf, R.foot].every(Boolean)) { console.info('Skelett nicht erkannt – keine Gehanimation.'); return null; }
+
+    holder.rotation.y = 0; holder.updateMatrixWorld(true);
+    const local = (o) => holder.worldToLocal(o.getWorldPosition(new T.Vector3()));
+    const up = new T.Vector3(0, 1, 0);
+    let forward = new T.Vector3(1, 0, 0);
+    if (L.toe) { const f = local(L.toe).sub(local(L.foot)); f.y = 0; if (f.lengthSq() > 1e-8) forward = f.normalize(); }
+    holder.rotation.y = Math.atan2(forward.z, forward.x);
+    const lateral = new T.Vector3().crossVectors(forward, up).normalize();
+
+    const armPose = (s) => {
+      if (!s.arm || !s.fore) return new T.Quaternion();
+      const dir = local(s.fore).sub(local(s.arm)).normalize();
+      const out = Math.sign(dir.dot(lateral)) || 1;
+      const target = new T.Vector3(0, -1, 0).addScaledVector(lateral, out * 0.16).normalize();
+      return new T.Quaternion().setFromUnitVectors(dir, target);
+    };
+    const bones = [...spine, L.thigh, L.calf, L.foot, R.thigh, R.calf, R.foot, L.arm, L.fore, R.arm, R.fore].filter(Boolean);
+    for (const b of bones) b.userData.rest = b.quaternion.clone();
+    return { L, R, spine, lateral, forward, up, armPose: { L: armPose(L), R: armPose(R) }, phase: 0, smooth: 0, dir: 1, baseY: model.position.y, model, holder };
+  }
+  const rigTmp = { pq: new T.Quaternion(), inv: new T.Quaternion(), r: new T.Quaternion(), a: new T.Quaternion() };
+  function rigDrive(rig, bone, rot) {
+    if (!bone) return;
+    const { pq, inv } = rigTmp;
+    pq.identity();
+    const chain = [];
+    for (let n = bone.parent; n && n !== rig.holder; n = n.parent) chain.push(n);
+    for (let i = chain.length - 1; i >= 0; i--) pq.multiply(chain[i].quaternion);
+    inv.copy(pq).invert();
+    bone.quaternion.copy(inv).multiply(rot).multiply(pq).multiply(bone.userData.rest);
+  }
+  function updateRig(rig, dt, forward, speed) {
+    const lerp = T.MathUtils.lerp, clamp = T.MathUtils.clamp, now = performance.now() * 0.001;
+    const target = forward ? speed : 0;
+    rig.smooth += (target - rig.smooth) * Math.min(1, dt * 9);
+    if (forward) rig.dir = Math.sign(forward);
+    const move = clamp(rig.smooth / 2.5, 0, 1), run = clamp((rig.smooth - 4.8) / 3.4, 0, 1);
+    rig.phase += rig.dir * dt * (rig.smooth / lerp(2.6, 3.7, run)) * Math.PI * 2;
+    const ph = rig.phase;
+    const about = (axis, ang, out) => out.setFromAxisAngle(axis, ang);
+    const { lateral: Z, up: Y } = rig;
+    const thighA = lerp(0.5, 0.82, run) * move, kneeA = lerp(0.85, 1.75, run) * move;
+    const armA = lerp(0.42, 0.85, run) * move, lean = lerp(0.04, 0.2, run) * move;
+    const q = rigTmp.r, qa = rigTmp.a, rot = new T.Quaternion();
+
+    const leg = (s, phase) => {
+      const swing = Math.sin(phase);
+      const thigh = thighA * swing + lean * 0.6 * move;
+      const knee = 0.06 * move + kneeA * Math.max(0, Math.cos(phase + 0.45)) * (0.55 + 0.45 * run);
+      rigDrive(rig, s.thigh, about(Z, thigh, q));
+      rigDrive(rig, s.calf, about(Z, -knee, q));
+      rigDrive(rig, s.foot, about(Z, -(thigh - knee) * 0.75, q));
+    };
+    leg(rig.L, ph); leg(rig.R, ph + Math.PI);
+
+    const arm = (s, pose, phase) => {
+      const swing = -Math.sin(phase);
+      rot.copy(about(Z, armA * swing, q)).multiply(pose);
+      rigDrive(rig, s.arm, rot);
+      const elbow = 0.14 + move * (lerp(0.22, 1.15, run) + 0.3 * swing);
+      rigDrive(rig, s.fore, about(Z, elbow, q));
+    };
+    arm(rig.L, rig.armPose.L, ph); arm(rig.R, rig.armPose.R, ph + Math.PI);
+
+    const breath = Math.sin(now * 1.7) * 0.012 * (1 - move);
+    const twist = Math.sin(ph) * 0.09 * move;
+    rigDrive(rig, rig.spine[0], rot.copy(about(Z, -lean * 0.4, q)).multiply(about(Y, twist * 0.4, qa)));
+    rigDrive(rig, rig.spine[1], rot.copy(about(Z, -lean * 0.35 + breath, q)).multiply(about(Y, twist * 0.6, qa)));
+    rigDrive(rig, rig.spine[2], rot.copy(about(Z, -lean * 0.25 - breath, q)).multiply(about(Y, twist, qa)));
+
+    const bob = lerp(0.025, 0.065, run) * move * Math.cos(ph * 2);
+    rig.model.position.y = rig.baseY + bob;
+  }
   function playWalkerAction(name) {
     const next = walker.actions[name] || walker.actions.walk || walker.actions.run || walker.actions.idle;
     if (!next || next === walker.current) return;
@@ -234,6 +322,8 @@
         action.timeScale = moving ? Math.sign(forward) * sprintBoost : 1;
       }
       walker.mixer.update(dt);
+    } else if (walker.rig) {
+      updateRig(walker.rig, dt, forward, speed);
     } else if (walker.legs.length) {
       const swing = moving ? Math.sin(performance.now()*0.009) * 0.62 * forward : 0;
       walker.legs[0].rotation.x=swing; walker.legs[1].rotation.x=-swing;
