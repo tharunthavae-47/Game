@@ -104,25 +104,64 @@
   }
 
   // Begehbarer Charakter für den Fussgängermodus.
-  const walker = { x: 0, z: 0, y: 0, h: 0, speed: 0, root: new T.Group(), legs: [], arms: [] };
+  // Eigene Figur: GLB-Datei unter models/character.glb ablegen – sie ersetzt automatisch das Ersatzmännchen.
+  // Animationen werden über ihren Namen erkannt (z. B. "Idle", "Walk", "Run").
+  const CHARACTER = {
+    glb: './models/character.glb',
+    height: 1.8,
+    yaw: Math.PI / 2,
+    clips: { idle: /idle|stand|breath/i, walk: /walk/i, run: /run|sprint|jog/i },
+  };
+  const walker = { x: 0, z: 0, y: 0, h: 0, speed: 0, root: new T.Group(), legs: [], arms: [], fallback: new T.Group(), mixer: null, actions: {}, current: null };
+  walker.fallback.rotation.y = Math.PI / 2;
+  walker.root.add(walker.fallback);
   {
     const skin = new T.MeshStandardMaterial({ color: 0xc9916e, roughness: 0.82 });
     const jacket = new T.MeshStandardMaterial({ color: 0x263f5b, roughness: 0.76 });
     const pants = new T.MeshStandardMaterial({ color: 0x202a35, roughness: 0.9 });
     const shoes = new T.MeshStandardMaterial({ color: 0x15191e, roughness: 0.82 });
-    const sphere = (r, x, y, z, material) => { const m = new T.Mesh(new T.SphereGeometry(r, 16, 12), material); m.position.set(x,y,z); m.castShadow = true; walker.root.add(m); return m; };
+    const body = walker.fallback;
+    const sphere = (r, x, y, z, material) => { const m = new T.Mesh(new T.SphereGeometry(r, 16, 12), material); m.position.set(x,y,z); m.castShadow = true; body.add(m); return m; };
     const limb = (r1, r2, len, x, y, material) => {
-      const pivot = new T.Group(); pivot.position.set(x,y,0); walker.root.add(pivot);
+      const pivot = new T.Group(); pivot.position.set(x,y,0); body.add(pivot);
       const m = new T.Mesh(new T.CylinderGeometry(r2,r1,len,10), material); m.position.y = -len/2; m.castShadow = true; pivot.add(m); return pivot;
     };
-    const torso = new T.Mesh(new T.CapsuleGeometry(0.32,0.55,5,10), jacket); torso.position.y=1.25; torso.castShadow=true; walker.root.add(torso);
+    const torso = new T.Mesh(new T.CapsuleGeometry(0.32,0.55,5,10), jacket); torso.position.y=1.25; torso.castShadow=true; body.add(torso);
     sphere(0.22,0,1.91,0,skin);
     const hair = sphere(0.225,0,2.04,0,new T.MeshStandardMaterial({color:0x24201e,roughness:0.95}));
     hair.scale.set(1,0.55,1);
     walker.legs.push(limb(0.12,0.105,0.76,-0.16,0.88,pants),limb(0.12,0.105,0.76,0.16,0.88,pants));
     walker.arms.push(limb(0.105,0.085,0.68,-0.39,1.52,jacket),limb(0.105,0.085,0.68,0.39,1.52,jacket));
-    for (const x of [-0.16,0.16]) { const shoe = new T.Mesh(new T.BoxGeometry(0.22,0.12,0.34), shoes); shoe.position.set(x,0.08,0.08); shoe.castShadow=true; walker.root.add(shoe); }
+    for (const x of [-0.16,0.16]) { const shoe = new T.Mesh(new T.BoxGeometry(0.22,0.12,0.34), shoes); shoe.position.set(x,0.08,0.08); shoe.castShadow=true; body.add(shoe); }
     scene.add(walker.root); walker.root.visible = false;
+  }
+  new A.GLTFLoader().load(CHARACTER.glb, (gltf) => {
+    const model = gltf.scene;
+    model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false; } });
+    const holder = new T.Group(); holder.rotation.y = CHARACTER.yaw; holder.add(model);
+    const box = new T.Box3().setFromObject(model), size = box.getSize(new T.Vector3());
+    const scale = size.y > 0 ? CHARACTER.height / size.y : 1;
+    model.scale.setScalar(scale);
+    const center = box.getCenter(new T.Vector3());
+    model.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+    walker.root.remove(walker.fallback);
+    walker.root.add(holder);
+    walker.legs.length = 0; walker.arms.length = 0;
+    if (gltf.animations.length) {
+      walker.mixer = new T.AnimationMixer(model);
+      for (const [name, pattern] of Object.entries(CHARACTER.clips)) {
+        const clip = gltf.animations.find((c) => pattern.test(c.name));
+        if (clip) walker.actions[name] = walker.mixer.clipAction(clip);
+      }
+      if (!walker.actions.walk && !walker.actions.idle && !walker.actions.run) walker.actions.walk = walker.mixer.clipAction(gltf.animations[0]);
+    }
+  }, undefined, () => console.info('Kein eigener Charakter unter', CHARACTER.glb, '– Ersatzfigur wird verwendet.'));
+  function playWalkerAction(name) {
+    const next = walker.actions[name] || walker.actions.walk || walker.actions.run || walker.actions.idle;
+    if (!next || next === walker.current) return;
+    next.reset().fadeIn(0.2).play();
+    if (walker.current) walker.current.fadeOut(0.2);
+    walker.current = next;
   }
   let onFoot = false;
   function updateInteractUI() {
@@ -184,9 +223,22 @@
     walker.y += (G.groundY(walker.x,walker.z)+0.04-walker.y)*Math.min(1,dt*12);
     walker.root.position.set(walker.x,walker.y,walker.z); walker.root.rotation.y=-walker.h;
     const moving = Math.abs(forward) > 0;
-    const swing = moving ? Math.sin(performance.now()*0.009) * 0.62 * forward : 0;
-    walker.legs[0].rotation.x=swing; walker.legs[1].rotation.x=-swing;
-    walker.arms[0].rotation.x=-swing*0.72; walker.arms[1].rotation.x=swing*0.72;
+    if (walker.mixer) {
+      const sprint = speed > 6;
+      if (!moving && walker.actions.idle) playWalkerAction('idle');
+      else if (moving) playWalkerAction(sprint && walker.actions.run ? 'run' : 'walk');
+      const action = walker.current;
+      if (action) {
+        action.paused = !moving && action !== walker.actions.idle;
+        const sprintBoost = sprint && action !== walker.actions.run ? 1.6 : 1;
+        action.timeScale = moving ? Math.sign(forward) * sprintBoost : 1;
+      }
+      walker.mixer.update(dt);
+    } else if (walker.legs.length) {
+      const swing = moving ? Math.sin(performance.now()*0.009) * 0.62 * forward : 0;
+      walker.legs[0].rotation.x=swing; walker.legs[1].rotation.x=-swing;
+      walker.arms[0].rotation.x=-swing*0.72; walker.arms[1].rotation.x=swing*0.72;
+    }
     walker.speed = forward * speed;
   }
 
