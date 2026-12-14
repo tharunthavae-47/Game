@@ -552,6 +552,66 @@
     #start .startCard { width: min(500px, 96vw) !important; max-height: 94dvh !important; }
   }
 
+
+  /* Final override: Menü-Auswahl bleibt links, auch im mobilen Querformat. */
+  #start {
+    display:flex !important;
+    justify-content:flex-start !important;
+    align-items:center !important;
+    padding-left:clamp(16px,4vw,64px) !important;
+    padding-right:16px !important;
+  }
+  #start .startCard {
+    display:flex !important;
+    flex-direction:column !important;
+    width:min(520px,46vw) !important;
+    max-width:520px !important;
+    margin:0 auto 0 0 !important;
+    grid-template-columns:none !important;
+    grid-template-rows:none !important;
+  }
+  #start #menuHome,
+  #start #menuLocations,
+  #start #menuSettingsPanel {
+    grid-column:auto !important;
+    grid-row:auto !important;
+    width:100% !important;
+    align-self:stretch !important;
+  }
+  @media (max-width:760px) {
+    #start { justify-content:flex-start !important; }
+    #start .startCard {
+      width:min(500px,94vw) !important;
+      max-width:500px !important;
+      margin:0 auto 0 0 !important;
+    }
+  }
+  @media (hover:none) and (pointer:coarse) and (orientation:landscape) and (max-height:600px) {
+    #start { justify-content:flex-start !important; }
+    #start .startCard {
+      display:flex !important;
+      flex-direction:column !important;
+      width:min(500px,48vw) !important;
+      max-width:500px !important;
+      margin:0 auto 0 0 !important;
+      padding:14px 18px !important;
+      gap:9px !important;
+    }
+    #start #menuHome,
+    #start #menuLocations,
+    #start #menuSettingsPanel {
+      grid-column:auto !important;
+      grid-row:auto !important;
+      align-self:stretch !important;
+    }
+    #start .menuBrand { text-align:left !important; }
+    #start .menuBrand .eyebrow,
+    #start .menuRegion { justify-content:flex-start !important; }
+    #start .menuTag,
+    #start .credit,
+    #start #status { text-align:left !important; }
+  }
+
 </style>
 <script src="./data.js"></script>
 <script src="./dem.js"></script>
