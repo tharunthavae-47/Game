@@ -176,7 +176,11 @@
     const local = (o) => holder.worldToLocal(o.getWorldPosition(new T.Vector3()));
     const up = new T.Vector3(0, 1, 0);
     let forward = new T.Vector3(1, 0, 0);
-    if (L.toe) { const f = local(L.toe).sub(local(L.foot)); f.y = 0; if (f.lengthSq() > 1e-8) forward = f.normalize(); }
+    if (L.toe && R.toe) {
+      const f = local(L.toe).sub(local(L.foot)).add(local(R.toe).sub(local(R.foot)));
+      f.y = 0;
+      if (f.lengthSq() > 1e-8) forward = f.normalize();
+    }
     holder.rotation.y = Math.atan2(forward.z, forward.x);
     const lateral = new T.Vector3().crossVectors(forward, up).normalize();
 
