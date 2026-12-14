@@ -74,7 +74,7 @@
       const ground = sp.map((p) => G.groundY(p[0], p[1]));
       const deckLift = flag === 1 ? Math.max(1.5, 1.8 - Math.min(...ground)) : 0;
       const profile = ground.map((g) => g + 0.19);
-      for (let pass = 0; pass < 4; pass++) {
+      for (let pass = 0; pass < 14; pass++) {
         const next = profile.slice();
         for (let i = 1; i < profile.length - 1; i++) next[i] = profile[i] * 0.5 + (profile[i - 1] + profile[i + 1]) * 0.25;
         for (let i = 0; i < profile.length; i++) profile[i] = next[i];
@@ -167,7 +167,7 @@
     const best = new Float32Array(nx * nz).fill(Infinity), target = new Float32Array(nx * nz);
     // Cells covered by several roads stay under the lowest of them.
     const coreMin = new Float32Array(nx * nz).fill(Infinity);
-    const REACH = 16;
+    const REACH = 36;
     for (const R of list) {
       if (R.flag === 1 || R.type === 7) continue;
       const core = roadOuterHalf(R.type) + st * 0.75, sp = R.sp, pr = R.profile, r = core + REACH;
@@ -192,6 +192,24 @@
       const h = coreMin[k] !== Infinity ? coreMin[k] : render[k] + (target[k] - render[k]) * weight;
       render[k] = h; land[k] = h;
     }
+
+    // Relax the terrain between roads: asphalt cells (and everything outside the reach)
+    // stay fixed while the cells in between diffuse toward their neighbours, so the
+    // ground eases from one street to the next instead of dropping in a cliff.
+    const free = new Uint8Array(nx * nz);
+    for (let k = 0; k < free.length; k++) free[k] = best[k] !== Infinity && !wet[k] && coreMin[k] === Infinity ? 1 : 0;
+    let src = render.slice(), dst = render.slice();
+    for (let it = 0; it < 60; it++) {
+      for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) {
+        const k = j * nx + i;
+        if (!free[k]) continue;
+        const avg = (src[k - 1] + src[k + 1] + src[k - nx] + src[k + nx]) * 0.25;
+        dst[k] = src[k] * 0.4 + avg * 0.6;
+      }
+      const t = src; src = dst; dst = t;
+      dst.set(src);
+    }
+    for (let k = 0; k < free.length; k++) if (free[k]) { render[k] = src[k]; land[k] = src[k]; }
   }
 
   G.buildWorld = function (scene, renderer) {
