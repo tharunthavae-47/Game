@@ -612,6 +612,48 @@
     #start #status { text-align:left !important; }
   }
 
+
+  /* FIX: Startmenü unabhängig von Grid-/Flex-Regeln fest links positionieren. */
+#start { position:fixed !important; inset:0 !important; display:block !important; }
+#start .startCard {
+  position:absolute !important;
+  left:clamp(16px,4vw,64px) !important;
+  right:auto !important;
+  top:50% !important;
+  bottom:auto !important;
+  transform:translateY(-50%) !important;
+  margin:0 !important;
+  display:flex !important;
+  flex-direction:column !important;
+  width:min(520px,46vw) !important;
+  max-width:520px !important;
+  max-height:94vh !important;
+  overflow-y:auto !important;
+  box-sizing:border-box !important;
+}
+#start .startCard > * { min-width:0; }
+#start #menuHome, #start #menuLocations, #start #menuSettingsPanel {
+  position:static !important;
+  grid-column:auto !important;
+  grid-row:auto !important;
+  width:100% !important;
+  align-self:stretch !important;
+}
+@media (max-width:760px) {
+  #start .startCard {
+    left:12px !important;
+    width:min(500px,calc(100vw - 24px)) !important;
+    max-width:500px !important;
+  }
+}
+@media (hover:none) and (pointer:coarse) and (orientation:landscape) and (max-height:600px) {
+  #start .startCard {
+    left:14px !important;
+    width:min(500px,calc(50vw - 22px)) !important;
+    max-height:96dvh !important;
+  }
+}
+
 </style>
 <script src="./data.js"></script>
 <script src="./dem.js"></script>
