@@ -437,10 +437,11 @@
       waterGeometry.computeVertexNormals();
       const water = new Water(waterGeometry, {
         textureWidth: 1024, textureHeight: 1024, waterNormals: normals, sunDirection: new T.Vector3(0, 1, 0),
-        sunColor: 0xffe7c4, waterColor: 0x123f50, distortionScale: 2.35, fog: true,
+        sunColor: 0xffe7c4, waterColor: 0x1d5560, distortionScale: 1.3, fog: true,
       });
       water.material.side = T.DoubleSide;
-      water.material.uniforms.size.value = 1.65;
+      // Larger, calmer ripples read as a real lake instead of choppy sea.
+      water.material.uniforms.size.value = 3.2;
       world.add(water); out.water = water;
     }
 

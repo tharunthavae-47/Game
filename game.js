@@ -63,7 +63,7 @@
 
   const TIMES = [
     { name: 'Goldene Stunde', el: 8, az: 248, sun: 0xffc18a, sunI: 3.6, sky: 0xbcc8dc, gr: 0x5e5040, hemiI: 0.75, fog: 0xcdb597, fogD: 0.00008, exp: 0.58, turb: 6, ray: 2.2, mie: 0.006, night: 0, env: 0x6b5d4a, tint: [1.04, 1.0, 0.95] },
-    { name: 'Mittag', el: 48, az: 195, sun: 0xfff3e2, sunI: 3.2, sky: 0xc3d8f0, gr: 0x66604c, hemiI: 0.9, fog: 0xbcd0e0, fogD: 0.00006, exp: 0.45, turb: 3, ray: 1.0, mie: 0.004, night: 0, env: 0x6d6a5e, tint: [1, 1, 1] },
+    { name: 'Mittag', el: 48, az: 195, sun: 0xfff3e2, sunI: 3.2, sky: 0xc3d8f0, gr: 0x66604c, hemiI: 0.9, fog: 0xbcd0e0, fogD: 0.00011, exp: 0.45, turb: 3, ray: 1.0, mie: 0.004, night: 0, env: 0x6d6a5e, tint: [1, 1, 1] },
     { name: 'Nacht', el: -10, az: 120, moon: [36, 140], sun: 0x8fa6ff, sunI: 0.4, sky: 0x2a3654, gr: 0x0b0d12, hemiI: 0.45, fog: 0x0b1120, fogD: 0.00011, exp: 0.95, turb: 2, ray: 0.6, mie: 0.003, night: 1, env: 0x0b0d12, tint: [0.95, 1.0, 1.08] },
   ];
   let ti = 0;
