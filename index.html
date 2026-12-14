@@ -654,6 +654,10 @@
   }
 }
 
+
+  /* Im laufenden Spiel darf das Startmenü niemals sichtbar bleiben. */
+#start[hidden] { display:none !important; visibility:hidden !important; pointer-events:none !important; }
+#start:not([hidden]) { visibility:visible; }
 </style>
 <script src="./data.js"></script>
 <script src="./dem.js"></script>
