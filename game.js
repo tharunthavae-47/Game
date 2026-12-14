@@ -108,7 +108,7 @@
   // Animationen werden über ihren Namen erkannt (z. B. "Idle", "Walk", "Run").
   const CHARACTER = {
     glb: './models/character.glb',
-    height: 1.8,
+    height: 1.75,
     yaw: Math.PI / 2,
     clips: { idle: /idle|stand|breath/i, walk: /walk/i, run: /run|sprint|jog/i },
   };
@@ -139,7 +139,8 @@
     const model = gltf.scene;
     model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false; } });
     const holder = new T.Group(); holder.rotation.y = CHARACTER.yaw; holder.add(model);
-    const box = new T.Box3().setFromObject(model), size = box.getSize(new T.Vector3());
+    model.updateMatrixWorld(true);
+    const box = new T.Box3().setFromObject(model, true), size = box.getSize(new T.Vector3());
     const scale = size.y > 0 ? CHARACTER.height / size.y : 1;
     model.scale.setScalar(scale);
     const center = box.getCenter(new T.Vector3());
