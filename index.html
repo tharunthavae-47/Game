@@ -503,6 +503,7 @@
 <canvas id="gl" aria-label="3D-Fahransicht von Luzern"></canvas>
 
 <div id="start">
+  <canvas id="startCarPreview" aria-hidden="true"></canvas>
   <div class="startBackdrop" aria-hidden="true"></div>
   <div class="panel startCard">
     <div class="stripe" aria-hidden="true"></div>
@@ -720,6 +721,76 @@
       SMAAPass: smaaMod.SMAAPass, GLTFLoader: gltfMod.GLTFLoader,
       mergeGeometries: geometryMod.mergeGeometries
     };
+
+    // Cinematic DRIVE47 start-screen vehicle: always show the real BMW M4 GT3 EVO GLB.
+    // This renderer is independent from the driving scene and never changes the selected car.
+    try {
+      const previewCanvas = document.getElementById('startCarPreview');
+      const previewRenderer = new THREE.WebGLRenderer({
+        canvas: previewCanvas, alpha: true, antialias: true, powerPreference: 'low-power'
+      });
+      previewRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      previewRenderer.setClearColor(0x000000, 0);
+      previewRenderer.outputColorSpace = THREE.SRGBColorSpace;
+      previewRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+      previewRenderer.toneMappingExposure = 1.25;
+
+      const previewScene = new THREE.Scene();
+      const previewCamera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+      previewCamera.position.set(5.8, 2.35, 7.2);
+      previewCamera.lookAt(0, 0.65, 0);
+
+      previewScene.add(new THREE.HemisphereLight(0xc9e5ff, 0x111827, 2.0));
+      const keyLight = new THREE.DirectionalLight(0xffffff, 3.2);
+      keyLight.position.set(4, 7, 5);
+      previewScene.add(keyLight);
+      const rimLight = new THREE.DirectionalLight(0x4b9fff, 3.5);
+      rimLight.position.set(-5, 3, -4);
+      previewScene.add(rimLight);
+      const fillLight = new THREE.PointLight(0xffffff, 1.8, 20);
+      fillLight.position.set(0, 2, 5);
+      previewScene.add(fillLight);
+
+      let previewCar = null;
+      const previewLoader = new gltfMod.GLTFLoader();
+      previewLoader.load('./models/bmw_m4_gt3_evo.glb', (gltf) => {
+        previewCar = gltf.scene;
+        previewCar.updateMatrixWorld(true);
+        const bounds = new THREE.Box3().setFromObject(previewCar);
+        const size = bounds.getSize(new THREE.Vector3());
+        const center = bounds.getCenter(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const scale = 5.6 / maxDim;
+        previewCar.scale.setScalar(scale);
+        previewCar.position.sub(center.multiplyScalar(scale));
+        previewCar.position.y -= bounds.min.y * scale;
+        previewCar.rotation.y = Math.PI * 0.16;
+        previewScene.add(previewCar);
+        previewCanvas.classList.add('ready');
+      }, undefined, (error) => {
+        console.error('DRIVE47 Startbild BMW M4 GT3 konnte nicht geladen werden:', error);
+      });
+
+      const resizePreview = () => {
+        const width = Math.max(1, previewCanvas.clientWidth);
+        const height = Math.max(1, previewCanvas.clientHeight);
+        previewRenderer.setSize(width, height, false);
+        previewCamera.aspect = width / height;
+        previewCamera.updateProjectionMatrix();
+      };
+      resizePreview();
+      window.addEventListener('resize', resizePreview, { passive: true });
+      const previewClock = new THREE.Clock();
+      const renderPreview = () => {
+        requestAnimationFrame(renderPreview);
+        const delta = Math.min(previewClock.getDelta(), 0.05);
+        if (previewCar) previewCar.rotation.y += delta * 0.16;
+        previewRenderer.render(previewScene, previewCamera);
+      };
+      renderPreview();
+    } catch (previewError) {
+      console.error('DRIVE47 Startbild-Vorschau konnte nicht initialisiert werden:', previewError);
+    }
     const parts = window.__parts || [];
     status.textContent = 'Initialisiere Spielsysteme …';
     for (let i = 0; i < parts.length; i++) {
