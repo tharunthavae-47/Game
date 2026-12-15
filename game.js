@@ -344,8 +344,8 @@
     if (tower && tower.locked(walker)) { forward = 0; strafe = 0; }
     const magnitude = Math.min(1,Math.hypot(forward,strafe));
     const speed = k('ShiftLeft','ShiftRight') ? 8.2 : 4.8;
-    const moveX = (Math.cos(walker.h)*forward - Math.sin(walker.h)*strafe) * magnitude;
-    const moveZ = (Math.sin(walker.h)*forward + Math.cos(walker.h)*strafe) * magnitude;
+    const moveX = Math.cos(walker.h)*forward - Math.sin(walker.h)*strafe;
+    const moveZ = Math.sin(walker.h)*forward + Math.cos(walker.h)*strafe;
     const nx = walker.x + moveX * speed * dt;
     const nz = walker.z + moveZ * speed * dt;
     if (magnitude > 0.04) {
