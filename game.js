@@ -810,7 +810,7 @@
     camDragX = e.clientX; camDragY = e.clientY;
     if (onFoot) {
       // Direktes, fein dosierbares Drehen wie bei modernen Mobile-Open-World-Spielen.
-      walker.h -= dx * 0.009;
+      walker.h += dx * 0.009;
       walker.root.rotation.y = -walker.h;
       return;
     }
