@@ -761,7 +761,11 @@
   let camLookYaw = 0, camLookPitch = 0, camDragPointer = null, camDragX = 0, camDragY = 0;
   const gameCanvas = $('gl');
   gameCanvas.addEventListener('pointerdown', (e) => {
-    if (!running || onFoot || e.pointerType !== 'touch' || e.clientX < innerWidth * 0.5) return;
+    if (!running || e.pointerType !== 'touch') return;
+    // Zu Fuss: auf der rechten Bildschirmhälfte wischen, um Figur und Blickrichtung zu drehen.
+    // Links bleiben die Lauf-/Sprint-/Sprungbedienungen frei erreichbar.
+    if (onFoot && e.clientX < innerWidth * 0.42) return;
+    if (!onFoot && e.clientX < innerWidth * 0.5) return;
     camDragPointer = e.pointerId; camDragX = e.clientX; camDragY = e.clientY;
     try { gameCanvas.setPointerCapture(e.pointerId); } catch (_) {}
   });
@@ -769,6 +773,12 @@
     if (camDragPointer !== e.pointerId) return;
     const dx = e.clientX - camDragX, dy = e.clientY - camDragY;
     camDragX = e.clientX; camDragY = e.clientY;
+    if (onFoot) {
+      // Direktes, fein dosierbares Drehen wie bei modernen Mobile-Open-World-Spielen.
+      walker.h -= dx * 0.009;
+      walker.root.rotation.y = -walker.h;
+      return;
+    }
     // Horizontal dragging can make a complete 360-degree orbit around the car.
     camLookYaw -= dx * 0.008;
     camLookPitch = G.clamp(camLookPitch + dy * 0.006, -0.38, 0.58);
