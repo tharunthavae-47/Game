@@ -22,6 +22,13 @@
   const CAB_WALK = { x0: -4.6, x1: -2.78, z0: -7.85, z1: -6.15 };
   const DOOR_ZONE = { x0: -2.8, x1: -2.05, z0: -7.42, z1: -6.58 };
   const LIFT_DOOR = { x: -2.62, z: -7.0 };
+  // Treppenhaus (Podesttreppe) südlich vom Kern: Einstieg an der Südseite (z = SW.z1),
+  // Ostlauf führt hinauf zum Podest, Westlauf vom Podest weiter hinauf zur nächsten Etage.
+  const SW = { x0: -5.8, x1: -2.2, z0: -1.8, z1: 3.0 };
+  const LANDING = { x0: -5.65, x1: -2.35, z0: -1.65, z1: -0.36 };
+  const LANE_UP = { x0: -3.85, x1: -2.35 }, LANE_DN = { x0: -5.65, x1: -4.15 };
+  const STAIR_RUN = SW.z1 - LANDING.z1, STEPS = 12, SR = 0.22;
+  const inLane = (lane, lx) => lx > lane.x0 + SR && lx < lane.x1 - SR;
   const ENTR = { x0: -2.85, x1: 4.75, z: -18.5, o0: -0.3, o1: 2.2 };
   const ENTR_BAND = { x0: -2.95, x1: 4.85, z0: -19.25, z1: -17.75 };
   const ENTR_OPEN = { x0: -0.1, x1: 2.0 };
@@ -32,8 +39,8 @@
   const levelShort = (L) => L === 0 ? 'L' : L === TOP ? 'SKY' : String(L);
 
   const B = (G.TOWER = {
-    ready: false, level: null, base: null, PY: 0, site: SITE, name: 'Lakeside Tower',
-    entrance: 0, towerMode: false, shown: -1, amb: null, ui: {},
+    ready: false, level: null, stair: null, base: null, PY: 0, site: SITE, name: 'Lakeside Tower',
+    entrance: 0, towerMode: false, shown: '', amb: null, ui: {},
   });
   const lift = { level: 0, y: GROUND, state: 'idle', target: 0, v: 0, door: 0, shownNum: '' };
 
@@ -269,7 +276,7 @@
 
   // ---------- Modell laden ----------
   let root = null, model = null, interior = null, cab = null, leaves = null, entrance = null, cabIndicator = null;
-  const meshes = [], fakes = [], crownFakes = [], floors = {}, slabs = {}, glassMats = [];
+  const meshes = [], fakes = [], crownFakes = [], floors = {}, slabs = {}, stairs = {}, glassMats = [], shownObjs = [];
   let lobbyPoly = null, lobbyIn = null, lobbyOut = null, lobbyNear = null, lobbyGrid = null, lobbyCam = null;
   let hooks = { toast: () => {} };
 
@@ -438,19 +445,76 @@
   }
 
   // ---------- Etagen ----------
+  // Deckenaussparung für das Treppenhaus (ab Etage 2; Etage 1 liegt über der Lobby).
+  function stairHole(shape, L) {
+    if (L < 2) return shape;
+    const p = [[LANDING.x0, LANDING.z0], [LANDING.x0, SW.z1], [LANDING.x1, SW.z1], [LANDING.x1, LANDING.z0]];
+    shape.holes.push(new T.Path(p.map(([x, z]) => new T.Vector2(x, -z))));
+    return shape;
+  }
   function slabFor(L) {
     if (slabs[L]) return slabs[L];
     const ring = towerRing(L), y = LEVEL_Y[L];
-    const shape = new T.Shape(ring.map(([x, z]) => new T.Vector2(x, -z)));
+    const shape = stairHole(new T.Shape(ring.map(([x, z]) => new T.Vector2(x, -z))), L);
     const geo = new T.ExtrudeGeometry(shape, { depth: 0.7, bevelEnabled: false });
     geo.rotateX(-Math.PI / 2); geo.translate(0, y - 0.7, 0);
     const m = new T.Mesh(geo, MAT.slab); m.receiveShadow = true; m.castShadow = true; m.visible = false; interior.add(m);
     return (slabs[L] = m);
   }
-  function floorFinish(g, ring, y, mat) {
-    const shape = new T.Shape(ring.map(([x, z]) => new T.Vector2(x, -z)));
+  function floorFinish(g, ring, y, mat, L) {
+    const shape = stairHole(new T.Shape(ring.map(([x, z]) => new T.Vector2(x, -z))), L);
     const geo = new T.ShapeGeometry(shape); geo.rotateX(-Math.PI / 2); geo.translate(0, y + 0.004, 0);
     const m = new T.Mesh(geo, mat); m.receiveShadow = true; g.add(m);
+  }
+
+  // ---------- Treppenhaus ----------
+  function stairY(b, lx, lz) {
+    const yb = LEVEL_Y[b], H = LEVEL_Y[b + 1] - yb, Hh = H / 2;
+    if (lz <= LANDING.z1) return yb + Hh;
+    const t = G.clamp((SW.z1 - lz) / STAIR_RUN, 0, 1);
+    return lx > (LANE_DN.x1 + LANE_UP.x0) / 2 ? yb + t * Hh : yb + H - t * Hh;
+  }
+  function glassRail(g, x0, z0, x1, z1, y) {
+    const len = Math.hypot(x1 - x0, z1 - z0), xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+    part(g, UB, MAT.doorGlass, xm, y + 0.52, zm, alongX ? len : 0.02, 1.0, alongX ? 0.02 : len, false);
+    part(g, UB, MAT.steel, xm, y + 1.04, zm, alongX ? len : 0.06, 0.05, alongX ? 0.06 : len, false);
+  }
+  // Läufe und Wände zwischen Etage b und b+1.
+  function stairFor(b) {
+    if (stairs[b]) return stairs[b];
+    const g = new T.Group(); g.visible = false; interior.add(g);
+    const yb = LEVEL_Y[b], H = LEVEL_Y[b + 1] - yb, Hh = H / 2, rise = Hh / STEPS, tread = STAIR_RUN / STEPS, th = 0.42;
+    const upX = (LANE_UP.x0 + LANE_UP.x1) / 2, dnX = (LANE_DN.x0 + LANE_DN.x1) / 2, laneW = LANE_UP.x1 - LANE_UP.x0;
+    for (let i = 0; i < STEPS; i++) {
+      const zc = SW.z1 - (i + 0.5) * tread, up = yb + (i + 1) * rise, dn = yb + H - (i + 1) * rise;
+      part(g, UB, MAT.stone, upX, up - th / 2, zc, laneW, th, tread + 0.012);
+      part(g, UB, MAT.stone, dnX, dn - th / 2, zc, laneW, th, tread + 0.012);
+      part(g, UB, MAT.dark, upX, up - 0.01, zc + tread / 2 - 0.03, laneW, 0.022, 0.05, false);
+      part(g, UB, MAT.dark, dnX, dn - 0.01, zc + tread / 2 - 0.03, laneW, 0.022, 0.05, false);
+    }
+    part(g, UB, MAT.stone, (LANDING.x0 + LANDING.x1) / 2, yb + Hh - 0.13, (LANDING.z0 + LANDING.z1) / 2, LANDING.x1 - LANDING.x0, 0.26, LANDING.z1 - LANDING.z0);
+    const ym = yb + H / 2, len = SW.z1 - SW.z0, zm = (SW.z0 + SW.z1) / 2;
+    part(g, UB, MAT.core, SW.x0 + 0.075, ym, zm, 0.15, H, len);
+    part(g, UB, MAT.core, SW.x1 - 0.075, ym, zm, 0.15, H, len);
+    part(g, UB, MAT.core, (SW.x0 + SW.x1) / 2, ym, SW.z0 + 0.075, SW.x1 - SW.x0, H, 0.15);
+    part(g, UB, MAT.core, (LANE_DN.x1 + LANE_UP.x0) / 2, ym, (LANDING.z1 + SW.z1) / 2, LANE_UP.x0 - LANE_DN.x1, H, STAIR_RUN);
+    // Handläufe entlang der Wände
+    const slope = Math.atan2(Hh, STAIR_RUN), railLen = Math.hypot(Hh, STAIR_RUN), zr = (LANDING.z1 + SW.z1) / 2;
+    const rail = (x, y, ang) => { const m = part(g, UB, MAT.steel, x, y, zr, 0.05, 0.05, railLen, false); m.rotation.x = ang; };
+    rail(LANE_UP.x1 - 0.06, yb + Hh / 2 + 0.92, slope); rail(LANE_UP.x0 + 0.06, yb + Hh / 2 + 0.92, slope);
+    rail(LANE_DN.x0 + 0.06, yb + Hh + Hh / 2 + 0.92, -slope); rail(LANE_DN.x1 - 0.06, yb + Hh + Hh / 2 + 0.92, -slope);
+    part(g, UB, MAT.light, (LANDING.x0 + LANDING.x1) / 2, yb + Hh + 2.5, SW.z0 + 0.2, 0.9, 0.08, 0.1, false);
+    return (stairs[b] = g);
+  }
+  function stairDecor(g, L, y) {
+    const tex = signTexture('TREPPE', L === 1 ? 'Nach oben' : L === TOP ? 'Nach unten' : 'Hoch · Runter');
+    signMesh(g, tex, SW.x1 + 0.02, y + 1.8, SW.z1 - 0.9, 1.1, 0.55);
+    if (L === 1) glassRail(g, LANE_DN.x0, SW.z1, LANE_DN.x1, SW.z1, y);
+    if (L === TOP) {
+      glassRail(g, SW.x0, SW.z0, SW.x0, SW.z1, y); glassRail(g, SW.x1, SW.z0, SW.x1, SW.z1, y);
+      glassRail(g, SW.x0, SW.z0, SW.x1, SW.z0, y); glassRail(g, LANE_DN.x1, SW.z1, SW.x1, SW.z1, y);
+      glassRail(g, (LANE_DN.x1 + LANE_UP.x0) / 2, LANDING.z1, (LANE_DN.x1 + LANE_UP.x0) / 2, SW.z1, y);
+    }
   }
   function buildFloor(L) {
     if (floors[L]) return floors[L];
@@ -462,7 +526,8 @@
     F.grid = makeGrid(bb, 0.25);
     const g = F.group, h = ceilY(L) - y;
     const floorMat = theme === 'Büros' || theme === 'Konferenzzentrum' ? MAT.carpet : theme === 'Wohnungen' || theme === 'Lounge' ? MAT.wood : MAT.stone;
-    floorFinish(g, offsetPoly(ring, 0.15), y, floorMat);
+    floorFinish(g, offsetPoly(ring, 0.15), y, floorMat, L);
+    stairDecor(g, L, y);
     if (L === TOP) {
       shaftWalls(g, y, y + 3.4, true);
     } else {
@@ -472,7 +537,7 @@
       part(g, UB, MAT.steel, CORE.x1 + 0.01, y + 0.06, (CORE.z0 + CORE.z1) / 2, 0.02, 0.12, CORE.z1 - CORE.z0, false);
       // Deckenleuchten
       const pts = [];
-      for (let x = bb.x0 + 1.6; x < bb.x1; x += 3.2) for (let z = bb.z0 + 1.6; z < bb.z1; z += 3.2) if (inPoly(F.place, x, z) && !inBox(CORE, x, z, 0.8)) pts.push([x, z]);
+      for (let x = bb.x0 + 1.6; x < bb.x1; x += 3.2) for (let z = bb.z0 + 1.6; z < bb.z1; z += 3.2) if (inPoly(F.place, x, z) && !inBox(CORE, x, z, 0.8) && !inBox(SW, x, z, 0.8)) pts.push([x, z]);
       if (pts.length) {
         const im = new T.InstancedMesh(UB, MAT.light, pts.length), mm = new T.Matrix4();
         pts.forEach(([x, z], i) => im.setMatrixAt(i, mm.compose(new T.Vector3(x, y + h - 0.03, z), new T.Quaternion(), new T.Vector3(1.2, 0.03, 0.3))));
@@ -489,7 +554,8 @@
   function layout(F, theme) {
     let seed = F.L * 9301 + 49297; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const core = F.L === TOP ? SHAFT : CORE;
-    const keep = [{ x0: core.x0 - 1.2, x1: core.x1 + 1.2, z0: core.z0 - 1.2, z1: core.z1 + 1.2 }, { x0: core.x1, x1: core.x1 + 4.4, z0: -9.8, z1: -4.2 }];
+    const keep = [{ x0: core.x0 - 1.2, x1: core.x1 + 1.2, z0: core.z0 - 1.2, z1: core.z1 + 1.2 }, { x0: core.x1, x1: core.x1 + 4.4, z0: -9.8, z1: -4.2 },
+      { x0: SW.x0 - 1.0, x1: SW.x1 + 1.4, z0: SW.z0 - 0.8, z1: SW.z1 + 2.4 }, { x0: SW.x1, x1: SW.x1 + 2.6, z0: -4.6, z1: SW.z1 + 2.4 }];
     const placed = [];
     const add = (cx, cz, rot, w, d, build, gap = 0.95) => {
       const sw = Math.abs(Math.sin(rot)) > 0.5, W = sw ? d : w, D = sw ? w : d;
@@ -550,6 +616,10 @@
     }
     const F = buildFloor(L);
     if (L !== TOP && inBox(CORE, lx, lz, 0.25)) return false;
+    if (inBox(SW, lx, lz, 0.25)) {
+      const entry = lz > SW.z1 && ((inLane(LANE_UP, lx) && L < TOP) || (inLane(LANE_DN, lx) && L > 1));
+      if (!entry) return false;
+    }
     if (!inPoly(F.walk, lx, lz)) return false;
     return gridFree(F.grid, lx, lz);
   }
@@ -559,9 +629,34 @@
       if (walkerInLobby) return !inPoly(lobbyIn, lx, lz) || !!gridAt(lobbyCam, lx, lz);
       return inPoly(lobbyOut, lx, lz) || !!gridAt(lobbyCam, lx, lz);
     }
+    if (B.stair !== null) {
+      const insideWell = lx > SW.x0 + 0.2 && lx < SW.x1 - 0.2 && lz > SW.z0 + 0.2 && lz < SW.z1 + 3.0;
+      const midWall = lz > LANDING.z1 - 0.1 && lz < SW.z1 && lx > LANE_DN.x1 - 0.12 && lx < LANE_UP.x0 + 0.12;
+      return !insideWell || midWall;
+    }
     const F = buildFloor(L);
     if (L !== TOP && inBox(CORE, lx, lz, 0.35)) return true;
+    if (inBox(SW, lx, lz, 0.15)) return true;
     return !inPoly(F.cam, lx, lz);
+  }
+  // Ein-/Aussteigen ins Treppenhaus. null = nicht zuständig, false = blockiert, Objekt = neuer Zustand.
+  function stairStep(lx, lz) {
+    const b = B.stair;
+    if (b === null) {
+      if (B.level < 1 || lz >= SW.z1 || !inBox(SW, lx, lz)) return null;
+      if (lz < SW.z1 - 0.5) return false;
+      if (inLane(LANE_UP, lx) && B.level < TOP) return { stair: B.level, level: B.level };
+      if (inLane(LANE_DN, lx) && B.level > 1) return { stair: B.level - 1, level: B.level - 1 };
+      return false;
+    }
+    if (lz >= SW.z1) {
+      const up = lx > (LANE_DN.x1 + LANE_UP.x0) / 2, lv = up ? b : b + 1;
+      if (!inLane(up ? LANE_UP : LANE_DN, lx)) return false;
+      return free(lv, lx, lz) ? { stair: null, level: lv } : false;
+    }
+    const onLanding = lz <= LANDING.z1 + SR && lx > LANDING.x0 + SR && lx < LANDING.x1 - SR;
+    const inside = lz > LANDING.z0 + SR && (onLanding || inLane(LANE_UP, lx) || inLane(LANE_DN, lx));
+    return inside ? { stair: b, level: b } : false;
   }
   const walkerLocal = (w) => toLocal(w.x, w.z);
   const inCab = (w) => { if (B.level === null) return false; const [lx, lz] = walkerLocal(w); return inBox(CAB_WALK, lx, lz, 0.15); };
@@ -574,37 +669,45 @@
     return false;
   };
   B.move = (w, nx, nz) => {
-    const L = B.level, dx = nx - w.x, dz = nz - w.z, steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.08));
+    const dx = nx - w.x, dz = nz - w.z, steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.08));
     let cx = w.x, cz = w.z;
     const ok = (x, z) => {
-      if (L === 0 && !B.inRect(x, z)) return G.cell(x, z) !== 0 && Math.abs(G.groundY(x, z) - (B.PY + GROUND)) < 1.3 ? 'exit' : false;
-      const [lx, lz] = toLocal(x, z); return free(L, lx, lz);
+      if (B.level === 0 && !B.inRect(x, z)) return G.cell(x, z) !== 0 && Math.abs(G.groundY(x, z) - (B.PY + GROUND)) < 1.3 ? 'exit' : false;
+      const [lx, lz] = toLocal(x, z);
+      if (B.level >= 1) { const s = stairStep(lx, lz); if (s !== null) return s; }
+      return free(B.level, lx, lz);
     };
+    const take = (r) => { if (r && typeof r === 'object') { B.stair = r.stair; B.level = r.level; return true; } return r === true; };
     for (let s = 0; s < steps; s++) {
       const tx = cx + dx / steps, tz = cz + dz / steps;
-      let r = ok(tx, tz);
+      const r = ok(tx, tz);
       if (r === 'exit') { cx = tx; cz = tz; B.level = null; break; }
-      if (r) { cx = tx; cz = tz; continue; }
-      if (ok(tx, cz) === true) { cx = tx; continue; }
-      if (ok(cx, tz) === true) { cz = tz; continue; }
-      // Türassistent: zur Türmitte schieben, damit man nicht am Rahmen hängen bleibt.
+      if (take(r)) { cx = tx; cz = tz; continue; }
+      if (take(ok(tx, cz))) { cx = tx; continue; }
+      if (take(ok(cx, tz))) { cz = tz; continue; }
+      // Tür- und Treppenassistent: zur Mitte der Öffnung schieben, damit man nicht am Rahmen hängen bleibt.
       const [lx, lz] = toLocal(cx, cz);
       let tl = null;
-      if (Math.abs(lx - LIFT_DOOR.x) < 1.4 && Math.abs(lz - LIFT_DOOR.z) < 1.0) tl = [lx, lz + Math.sign(LIFT_DOOR.z - lz) * Math.min(0.06, Math.abs(LIFT_DOOR.z - lz))];
-      else if (L === 0 && Math.abs(lz - ENTR.z) < 1.4 && lx > ENTR.o0 - 0.8 && lx < ENTR.o1 + 0.8) { const mid = (ENTR.o0 + ENTR.o1) / 2; tl = [lx + Math.sign(mid - lx) * Math.min(0.06, Math.abs(mid - lx)), lz]; }
-      if (tl && free(L, tl[0], tl[1])) { [cx, cz] = toWorld(tl[0], tl[1]); }
+      if (B.stair === null && Math.abs(lx - LIFT_DOOR.x) < 1.4 && Math.abs(lz - LIFT_DOOR.z) < 1.0) tl = [lx, lz + Math.sign(LIFT_DOOR.z - lz) * Math.min(0.06, Math.abs(LIFT_DOOR.z - lz))];
+      else if (B.level === 0 && Math.abs(lz - ENTR.z) < 1.4 && lx > ENTR.o0 - 0.8 && lx < ENTR.o1 + 0.8) { const mid = (ENTR.o0 + ENTR.o1) / 2; tl = [lx + Math.sign(mid - lx) * Math.min(0.06, Math.abs(mid - lx)), lz]; }
+      else if (B.level >= 1 && lx > SW.x0 - 0.3 && lx < SW.x1 + 0.3 && lz > LANDING.z1 && lz < SW.z1 + 1.2) {
+        const mid = lx > (LANE_DN.x1 + LANE_UP.x0) / 2 ? (LANE_UP.x0 + LANE_UP.x1) / 2 : (LANE_DN.x0 + LANE_DN.x1) / 2;
+        tl = [lx + Math.sign(mid - lx) * Math.min(0.06, Math.abs(mid - lx)), lz];
+      }
+      if (tl && take(B.level >= 1 ? (stairStep(tl[0], tl[1]) ?? free(B.level, tl[0], tl[1])) : free(B.level, tl[0], tl[1]))) { [cx, cz] = toWorld(tl[0], tl[1]); }
       break;
     }
     w.x = cx; w.z = cz;
   };
   B.walkerY = (w) => {
     if (!B.ready || B.level === null) return null;
+    if (B.stair !== null) { const [lx, lz] = walkerLocal(w); return { y: B.PY + stairY(B.stair, lx, lz) + 0.03, snap: false }; }
     if (inCab(w)) return { y: B.PY + lift.y + 0.03, snap: lift.state === 'moving' };
     return { y: B.PY + LEVEL_Y[B.level] + 0.03, snap: false };
   };
   B.canBoardCar = () => !B.ready || B.level === null || B.level === 0;
   B.reset = () => {
-    B.level = null;
+    B.level = null; B.stair = null;
     Object.assign(lift, { level: 0, y: GROUND, state: 'idle', target: 0, v: 0, door: 0, shownNum: '' });
     if (cabIndicator) drawIndicator('L', '');
     const r = $('liftRide'); if (r) r.hidden = true;
@@ -622,7 +725,8 @@
     }
     const lobbyInside = L === 0 && inPoly(lobbyPoly, wl, wz);
     if (L === 0 && !lobbyInside && !inPoly(lobbyNear, wl, wz)) return false;
-    const dist = L === 0 ? 4.4 : 3.5, hgt = L === 0 ? 2.35 : 1.95;
+    const onStair = B.stair !== null;
+    const dist = L === 0 ? 4.4 : onStair ? 2.8 : 3.5, hgt = L === 0 ? 2.35 : onStair ? 1.8 : 1.95;
     const fx = Math.cos(w.h), fz = Math.sin(w.h);
     const tx = w.x - fx * dist, tz = w.z - fz * dist;
     let f = 1;
@@ -631,7 +735,7 @@
       if (camBlocked(L, lx, lz, lobbyInside)) { f = Math.max(0.1, (s - 1.6) / 16); break; }
     }
     let ty = w.y + hgt;
-    if (L > 0 && L < TOP) ty = Math.min(ty, B.PY + ceilY(L) - 0.4);
+    if (L > 0 && L < TOP && !onStair) ty = Math.min(ty, B.PY + ceilY(L) - 0.4);
     outPos.set(w.x + (tx - w.x) * f, ty, w.z + (tz - w.z) * f);
     outLook.set(w.x + fx * 1.4, w.y + 1.4, w.z + fz * 1.4);
     return f < 1 ? 'clip' : 'lerp';
@@ -719,11 +823,17 @@
     for (const m of crownFakes) m.visible = !on;
     for (const m of glassMats) m.opacity = on ? 0.14 : m.userData.op;
   }
-  function showLevel(L) {
-    if (L === B.shown) return;
-    if (B.shown > 0) { const p = floors[B.shown]; if (p) p.group.visible = false; if (slabs[B.shown]) slabs[B.shown].visible = false; if (slabs[B.shown + 1]) slabs[B.shown + 1].visible = false; }
-    B.shown = L;
-    if (L > 0) { buildFloor(L).group.visible = true; slabFor(L).visible = true; if (L < TOP) slabFor(L + 1).visible = true; }
+  // Zeigt die Etagen (Ausstattung, Boden, Decke) und die angrenzenden Treppenläufe.
+  function showLevels(levels) {
+    const key = levels.join(',');
+    if (key === B.shown) return;
+    for (const o of shownObjs) o.visible = false;
+    shownObjs.length = 0; B.shown = key;
+    const vis = (o) => { o.visible = true; shownObjs.push(o); };
+    for (const L of levels) { if (L < 1) continue; vis(buildFloor(L).group); vis(slabFor(L)); if (L < TOP) vis(slabFor(L + 1)); }
+    if (!levels.length) return;
+    const lo = Math.min(...levels), hi = Math.max(...levels);
+    for (let b = Math.max(1, lo - 1); b <= Math.min(TOP - 1, hi); b++) vis(stairFor(b));
   }
 
   B.update = (dt, w) => {
@@ -740,9 +850,10 @@
     const riding = w && inCab(w);
     const inTower = !!w && B.level !== null && (B.level > 0 || (riding && lift.y > GROUND + 0.5));
     setTowerMode(inTower);
-    if (!inTower) showLevel(-1);
-    else if (lift.state === 'moving' && riding) showLevel(-1);
-    else showLevel(riding ? lift.level : B.level);
+    if (!inTower) showLevels([]);
+    else if (lift.state === 'moving' && riding) showLevels([]);
+    else if (B.stair !== null) showLevels([B.stair, B.stair + 1]);
+    else showLevels([riding ? lift.level : B.level]);
     cab.visible = inTower || lift.y < GROUND + 0.5;
     let ambT = 0;
     if (inTower) ambT = 1.15;

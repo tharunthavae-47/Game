@@ -112,7 +112,7 @@
     yaw: Math.PI / 2,
     clips: { idle: /idle|stand|breath/i, walk: /walk/i, run: /run|sprint|jog/i },
   };
-  const walker = { x: 0, z: 0, y: 0, h: 0, speed: 0, root: new T.Group(), legs: [], arms: [], fallback: new T.Group(), mixer: null, rig: null, actions: {}, current: null };
+  const walker = { x: 0, z: 0, y: 0, h: 0, speed: 0, vy: 0, air: false, jumpHeld: false, root: new T.Group(), legs: [], arms: [], fallback: new T.Group(), mixer: null, rig: null, actions: {}, current: null };
   walker.fallback.rotation.y = Math.PI / 2;
   walker.root.add(walker.fallback);
   {
@@ -286,6 +286,7 @@
       if (G.TOWER) G.TOWER.reset();
       [walker.x,walker.z] = exitSpot;
       walker.y = G.groundY(walker.x, walker.z) + 0.04; walker.h = P.h;
+      walker.vy = 0; walker.air = false; walker.jumpHeld = true;
       walker.root.position.set(walker.x, walker.y, walker.z); walker.root.rotation.y = -walker.h; walker.root.visible = true;
       pc.root.visible = true; onFoot = true;
       toast('Du bist ausgestiegen', 'Fussgängermodus');
@@ -294,7 +295,8 @@
       const d = Math.hypot(walker.x - P.x, walker.z - P.z);
       if (d > 7) { toast('Geh näher an dein Fahrzeug'); return; }
       if (G.TOWER) G.TOWER.reset();
-      onFoot = false; walker.root.visible = false;
+      onFoot = false; walker.root.visible = false; walker.air = false; walker.vy = 0;
+      rpm = (pc.spec.redline || 7300) * 0.42;
       P.vx = P.vz = P.vf = P.prevVf = 0; P.y = roadGroundY(P.x, P.z) + 0.13;
       camYaw = P.h; toast('Du bist eingestiegen', 'Fahrzeug');
     }
@@ -321,8 +323,17 @@
       }
     }
     const towerY = tower ? tower.walkerY(walker) : null;
-    if (towerY && towerY.snap) walker.y = towerY.y;
-    else walker.y += ((towerY ? towerY.y : G.groundY(walker.x,walker.z)+0.04)-walker.y)*Math.min(1,dt*12);
+    const floorY = towerY ? towerY.y : G.groundY(walker.x,walker.z)+0.04;
+    // Springen mit der Leertaste (bzw. SPRINGEN-Taste auf dem Handy).
+    const jumpKey = k('Space');
+    if (jumpKey && !walker.jumpHeld && !walker.air && !(towerY && towerY.snap) && !(tower && tower.locked(walker))) { walker.air = true; walker.vy = 5.6; }
+    walker.jumpHeld = jumpKey;
+    if (walker.air) {
+      walker.vy -= 18 * dt; walker.y += walker.vy * dt;
+      if (walker.vy <= 0 && walker.y <= floorY) { walker.y = floorY; walker.air = false; walker.vy = 0; }
+    } else if (towerY && towerY.snap) walker.y = towerY.y;
+    else if (floorY < walker.y - 0.6) { walker.air = true; walker.vy = 0; }
+    else walker.y += (floorY-walker.y)*Math.min(1,dt*12);
     walker.root.position.set(walker.x,walker.y,walker.z); walker.root.rotation.y=-walker.h;
     const moving = Math.abs(forward) > 0;
     if (walker.mixer) {
@@ -900,12 +911,14 @@
     const t = AU.ctx.currentTime, f = (rpm / 60) * S.sound.pulses;
     AU.o1.frequency.setTargetAtTime(f, t, 0.03); AU.o2.frequency.setTargetAtTime(f * 0.5, t, 0.03); AU.o3.frequency.setTargetAtTime(f * 0.25, t, 0.03);
     AU.filt.frequency.setTargetAtTime(S.sound.cut + rpm * (0.18 + P.throttle * 0.22), t, 0.05);
-    AU.eg.gain.setTargetAtTime(running ? S.sound.gain * (0.55 + P.throttle * 0.65) : S.sound.gain * 0.35, t, 0.06);
-    AU.turbo.frequency.setTargetAtTime(1600 + rpm * 0.45, t, 0.1); AU.tg.gain.setTargetAtTime(P.throttle * (rpm / 7000) * 0.01, t, 0.15);
-    AU.sg.gain.setTargetAtTime(Math.min(0.22, Math.max(0, P.slip - 3.5) * 0.03) * (Math.abs(P.vf) > 4 ? 1 : 0), t, 0.05);
-    AU.wg.gain.setTargetAtTime(Math.min(0.08, Math.abs(P.vf) * 0.0012), t, 0.2);
-    AU.hg.gain.setTargetAtTime(k('KeyH') ? 0.06 : 0, t, 0.01);
-    if (!P.throttle && rpm > red * 0.52 && Math.abs(P.vf) > 8 && Math.random() < (S.pops ?? 0.08)) { AU.pg.gain.setValueAtTime(0.35, t); AU.pg.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); }
+    // Zu Fuss ist der Motor aus; erst beim Einsteigen springt er wieder an.
+    const engineOn = !onFoot;
+    AU.eg.gain.setTargetAtTime(!engineOn ? 0 : running ? S.sound.gain * (0.55 + P.throttle * 0.65) : S.sound.gain * 0.35, t, engineOn ? 0.06 : 0.12);
+    AU.turbo.frequency.setTargetAtTime(1600 + rpm * 0.45, t, 0.1); AU.tg.gain.setTargetAtTime(engineOn ? P.throttle * (rpm / 7000) * 0.01 : 0, t, 0.15);
+    AU.sg.gain.setTargetAtTime(engineOn ? Math.min(0.22, Math.max(0, P.slip - 3.5) * 0.03) * (Math.abs(P.vf) > 4 ? 1 : 0) : 0, t, 0.05);
+    AU.wg.gain.setTargetAtTime(engineOn ? Math.min(0.08, Math.abs(P.vf) * 0.0012) : 0, t, 0.2);
+    AU.hg.gain.setTargetAtTime(engineOn && k('KeyH') ? 0.06 : 0, t, 0.01);
+    if (engineOn && !P.throttle && rpm > red * 0.52 && Math.abs(P.vf) > 8 && Math.random() < (S.pops ?? 0.08)) { AU.pg.gain.setValueAtTime(0.35, t); AU.pg.gain.exponentialRampToValueAtTime(0.0001, t + 0.05); }
   }
 
   const mini = $('mini'), mctx = mini.getContext('2d');

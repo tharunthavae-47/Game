@@ -112,6 +112,7 @@
   .footMove button:nth-child(4) { grid-column:2; grid-row:2; }
   .footTouch button { border:1px solid rgba(255,255,255,.3); color:#fff; font:700 13px Geist,sans-serif; touch-action:none; user-select:none; box-shadow:0 5px 18px rgba(0,0,0,.38); }
   .footTouch .pedal { pointer-events:auto; }
+  .footTouch .footActions { display:flex; align-items:flex-end; gap:10px; pointer-events:none; }
   #footInteract { position:fixed; z-index:9; left:max(10px,env(safe-area-inset-left)); right:auto; top:105px; transform:none; min-width:112px; min-height:52px; padding:10px 14px; border:1px solid rgba(255,255,255,.3); border-radius:14px; background:linear-gradient(145deg,#1c69d4,#163c70); color:#fff; font:700 12px Geist,sans-serif; letter-spacing:.05em; box-shadow:0 6px 20px rgba(0,0,0,.4); cursor:pointer; }
   #footInteract:active { filter:brightness(1.25); }
    .touch[hidden], .footTouch[hidden], #speedo[hidden], .cameraTouch[hidden], .cameraResetTouch[hidden] { display:none!important; }
@@ -783,7 +784,10 @@
       <button class="steerBtn" data-key="KeyD" aria-label="Nach rechts drehen">↷</button>
       <button class="steerBtn" data-key="KeyS" aria-label="Rückwärts laufen">↓</button>
     </div>
-    <button class="pedal gas" data-key="ShiftLeft" aria-label="Sprinten gedrückt halten"><span>🏃</span><span>SPRINT</span></button>
+    <div class="footActions">
+      <button class="pedal handbrake" data-key="Space" aria-label="Springen"><span>⤒</span><span>SPRINGEN</span></button>
+      <button class="pedal gas" data-key="ShiftLeft" aria-label="Sprinten gedrückt halten"><span>🏃</span><span>SPRINT</span></button>
+    </div>
   </div>
   <button id="footInteract" type="button">AUSSTEIGEN</button>
   <section id="liftPanel" class="panel" hidden aria-labelledby="liftTitle">
@@ -887,8 +891,8 @@
 <script src="./lib.js?v=20261210a"></script>
 <script src="./car.js?v=20261204c"></script>
 <script src="./world.js?v=20261215a"></script>
-<script src="./tower.js?v=20261215a"></script>
-<script src="./game.js?v=20261215a"></script>
+<script src="./tower.js?v=20261215b"></script>
+<script src="./game.js?v=20261215b"></script>
 <script type="module">
   const status = document.getElementById('status');
   const withTimeout = (promise, ms) => Promise.race([
