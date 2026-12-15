@@ -304,16 +304,51 @@
     releaseAllTouchKeys();
   }
   $('footInteract').addEventListener('click', toggleOnFoot);
+  const footStick = { x:0, y:0, pointerId:null };
+  const footJoystick = $('footJoystick'), footJoystickKnob = $('footJoystickKnob');
+  function moveFootJoystick(e) {
+    const rect = footJoystick.getBoundingClientRect();
+    const radius = rect.width * 0.34;
+    const dx = e.clientX - (rect.left + rect.width/2), dy = e.clientY - (rect.top + rect.height/2);
+    const len = Math.hypot(dx,dy), scale = len > radius ? radius/len : 1;
+    footStick.x = G.clamp(dx*scale/radius,-1,1);
+    footStick.y = G.clamp(dy*scale/radius,-1,1);
+    footJoystickKnob.style.transform = `translate(${footStick.x*radius}px,${footStick.y*radius}px)`;
+  }
+  function resetFootJoystick() {
+    footStick.x = 0; footStick.y = 0; footStick.pointerId = null;
+    footJoystickKnob.style.transform = 'translate(0px,0px)';
+  }
+  footJoystick.addEventListener('pointerdown', (e) => {
+    if (!onFoot || !running || footStick.pointerId !== null) return;
+    e.preventDefault(); footStick.pointerId = e.pointerId;
+    try { footJoystick.setPointerCapture(e.pointerId); } catch (_) {}
+    moveFootJoystick(e);
+  });
+  footJoystick.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== footStick.pointerId) return;
+    e.preventDefault(); moveFootJoystick(e);
+  });
+  const endFootJoystick = (e) => { if (e.pointerId === footStick.pointerId) resetFootJoystick(); };
+  footJoystick.addEventListener('pointerup', endFootJoystick);
+  footJoystick.addEventListener('pointercancel', endFootJoystick);
+  footJoystick.addEventListener('lostpointercapture', endFootJoystick);
+
   function updateWalker(dt) {
     const tower = G.TOWER && G.TOWER.ready ? G.TOWER : null;
     const turn = (k('KeyD','ArrowRight') ? 1 : 0) - (k('KeyA','ArrowLeft') ? 1 : 0);
     walker.h += turn * 2.35 * dt;
-    let forward = (k('KeyW','ArrowUp') ? 1 : 0) - (k('KeyS','ArrowDown') ? 1 : 0);
-    if (tower && tower.locked(walker)) forward = 0;
+    const keyboardForward = (k('KeyW','ArrowUp') ? 1 : 0) - (k('KeyS','ArrowDown') ? 1 : 0);
+    let forward = keyboardForward || -footStick.y;
+    let strafe = footStick.x;
+    if (tower && tower.locked(walker)) { forward = 0; strafe = 0; }
+    const magnitude = Math.min(1,Math.hypot(forward,strafe));
     const speed = k('ShiftLeft','ShiftRight') ? 8.2 : 4.8;
-    const nx = walker.x + Math.cos(walker.h) * forward * speed * dt;
-    const nz = walker.z + Math.sin(walker.h) * forward * speed * dt;
-    if (forward) {
+    const moveX = (Math.cos(walker.h)*forward - Math.sin(walker.h)*strafe) * magnitude;
+    const moveZ = (Math.sin(walker.h)*forward + Math.cos(walker.h)*strafe) * magnitude;
+    const nx = walker.x + moveX * speed * dt;
+    const nz = walker.z + moveZ * speed * dt;
+    if (magnitude > 0.04) {
       if (tower && tower.claims(walker, nx, nz)) tower.move(walker, nx, nz);
       else {
         const oldY = G.groundY(walker.x, walker.z), nextY = G.groundY(nx, nz);
@@ -335,7 +370,7 @@
     else if (floorY < walker.y - 0.6) { walker.air = true; walker.vy = 0; }
     else walker.y += (floorY-walker.y)*Math.min(1,dt*12);
     walker.root.position.set(walker.x,walker.y,walker.z); walker.root.rotation.y=-walker.h;
-    const moving = Math.abs(forward) > 0;
+    const moving = magnitude > 0.04;
     if (walker.mixer) {
       const sprint = speed > 6;
       if (!moving && walker.actions.idle) playWalkerAction('idle');
@@ -344,17 +379,17 @@
       if (action) {
         action.paused = !moving && action !== walker.actions.idle;
         const sprintBoost = sprint && action !== walker.actions.run ? 1.6 : 1;
-        action.timeScale = moving ? Math.sign(forward) * sprintBoost : 1;
+        action.timeScale = moving ? (forward < -0.15 ? -1 : 1) * sprintBoost : 1;
       }
       walker.mixer.update(dt);
     } else if (walker.rig) {
-      updateRig(walker.rig, dt, forward, speed);
+      updateRig(walker.rig, dt, forward || magnitude, speed);
     } else if (walker.legs.length) {
-      const swing = moving ? Math.sin(performance.now()*0.009) * 0.62 * forward : 0;
+      const swing = moving ? Math.sin(performance.now()*0.009) * 0.62 * (forward || magnitude) : 0;
       walker.legs[0].rotation.x=swing; walker.legs[1].rotation.x=-swing;
       walker.arms[0].rotation.x=-swing*0.72; walker.arms[1].rotation.x=swing*0.72;
     }
-    walker.speed = forward * speed;
+    walker.speed = magnitude * speed * (forward < -0.15 ? -1 : 1);
   }
 
   const traffic = [];
