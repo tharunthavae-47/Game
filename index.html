@@ -672,6 +672,17 @@
   .liftHint { margin:0; font-size:12px; line-height:1.45; color:var(--muted); }
   #liftRide { position:fixed; z-index:31; top:max(74px,calc(env(safe-area-inset-top) + 64px)); left:50%; transform:translateX(-50%); padding:10px 18px; font:700 18px Geist,sans-serif; color:#ffb45e; letter-spacing:.04em; }
   @media (hover:none) and (pointer:coarse) { .liftHint { display:none; } }
+
+  /* DRIVE47 mobile on-foot virtual joystick */
+  .footMove { display:flex; flex-direction:column; align-items:center; gap:5px; pointer-events:auto; }
+  .footJoystick { width:clamp(116px,22vw,148px); height:clamp(116px,22vw,148px); display:grid; place-items:center; touch-action:none; user-select:none; -webkit-user-select:none; pointer-events:auto; }
+  .footJoystickRing { width:100%; height:100%; border:2px solid rgba(220,240,255,.48); border-radius:50%; background:radial-gradient(circle,rgba(42,66,91,.52),rgba(8,16,29,.72)); box-shadow:0 6px 22px rgba(0,0,0,.42),inset 0 0 18px rgba(130,190,255,.12); display:grid; place-items:center; }
+  .footJoystickKnob { width:44%; height:44%; border:2px solid rgba(255,255,255,.72); border-radius:50%; background:linear-gradient(145deg,rgba(103,142,181,.98),rgba(26,47,70,.98)); box-shadow:0 4px 14px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.24); transform:translate(0,0); }
+  .joystickHint { color:rgba(230,240,255,.78); font:700 9px Geist,sans-serif; letter-spacing:.18em; text-shadow:0 2px 5px #000; }
+  @media (hover:none) and (pointer:coarse) and (orientation:landscape) and (max-height:600px) {
+    .footJoystick { width:clamp(104px,18vh,132px); height:clamp(104px,18vh,132px); }
+  }
+
 </style>
 <script src="./data.js"></script>
 <script src="./dem.js"></script>
@@ -775,8 +786,10 @@
   </div>
   <div id="footTouch" class="footTouch" hidden aria-label="Fussgängersteuerung">
     <div class="footMove">
-      <button class="steerBtn" data-key="KeyW" aria-label="Vorwärts laufen">↑</button>
-      <button class="steerBtn" data-key="KeyS" aria-label="Rückwärts laufen">↓</button>
+      <div id="footJoystick" class="footJoystick" role="application" aria-label="Joystick zum Bewegen">
+        <div class="footJoystickRing"><div id="footJoystickKnob" class="footJoystickKnob"></div></div>
+      </div>
+      <span class="joystickHint">BEWEGEN</span>
     </div>
     <div class="footActions">
       <button class="pedal handbrake" data-key="Space" aria-label="Springen"><span>⤒</span><span>SPRINGEN</span></button>
