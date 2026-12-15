@@ -14,8 +14,8 @@
       plateF: 0.38, plateR: 0.74, exhaust: [[0.56, 0.3]], wheel: 'silver', caliper: 0x4a4d52,
       colors: [['Le-Mans-Blau', 0x1f4fa3], ['Alpinweiss', 0xe9ebec], ['Saphirschwarz', 0x0b0d12], ['Melbourne-Rot', 0x8c0f16]],
       phys: { acc: 8.4, vmax: 69.5, grip: 8.2, hbGrip: 1.3, steer: 0.62, yawK: 1.0 },
-      sound: { pulses: 3, cut: 1300, gain: 0.07 },
-      brand: 'bmw', gears: [0, 62, 102, 142, 182, 222, 260], pops: 0.08,
+      sound: { pulses: 4, cut: 1300, gain: 0.37 },
+      brand: 'bmw', gears: [0, 62, 102, 142, 182, 222, 260], pops: 0.30,
     },
     {
       id: 'f98', name: 'BMW X4 M ', short: 'X4 M', info: '360 PS · 0–100 in 3,8 s · 285 km/h', plate: 'LU 214055',
@@ -29,8 +29,8 @@
       plateF: 0.47, plateR: 0.86, exhaust: [[0.5, 0.36], [0.63, 0.36]], wheel: 'black', caliper: 0x1c4fd8,
       colors: [['Rot', 0xa3121b], ['Blau', 0x1a3f8f], ['Grau', 0x5c6166], ['Schwarz', 0x0b0d12]],
       phys: { acc: 10.6, vmax: 79, grip: 9.6, hbGrip: 1.7, steer: 0.56, yawK: 0.92 },
-      sound: { pulses: 3, cut: 900, gain: 0.09 },
-      brand: 'bmw', gears: [0, 58, 92, 128, 162, 196, 230, 262, 300], pops: 0.22,
+      sound: { pulses: 3, cut: 900, gain: 0.39 },
+      brand: 'bmw', gears: [0, 58, 92, 128, 162, 196, 230, 262, 300], pops: 0.42,
     },
     {
       id: 'f10', name: 'BMW 530d', short: '530d', info: '258 PS · 560 Nm · 0–100 in 5,8 s · 250 km/h', plate: 'LU 191547',
@@ -45,8 +45,8 @@
       beltChrome: true,
       colors: [['Carbonschwarz', 0x0c0f18], ['Alpinweiss', 0xe9ebec], ['Imperialblau', 0x1d2e5a], ['Glaciersilber', 0xb6b9bd], ['Havanna', 0x3b2a22]],
       phys: { acc: 7.9, vmax: 69.4, grip: 8.4, hbGrip: 1.3, steer: 0.56, yawK: 0.94, roll: 1.05 },
-      sound: { pulses: 3, cut: 620, gain: 0.08 },
-      brand: 'bmw', gears: [0, 50, 82, 115, 148, 180, 210, 240, 268], redline: 5000, pops: 0.03,
+      sound: { pulses: 3, cut: 620, gain: 0.18 },
+      brand: 'bmw', gears: [0, 50, 82, 115, 148, 180, 210, 240, 268], redline: 6000, pops: 0.23,
     },
     {
       id: 's80', name: 'Volvo S80', short: 'S80', info: '304 PS · Allrad · 0–100 in 6,9 s · 250 km/h', plate: 'LU 199152',
@@ -124,7 +124,7 @@
   brand: 'bmw',
   gears: [0, 55, 90, 125, 160, 195, 225, 250],
   redline: 7000,
-  pops: 0.05
+  pops: 0.35
 },
     {
   id: 'audir8',
