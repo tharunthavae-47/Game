@@ -256,6 +256,25 @@
     walker.current = next;
   }
   let onFoot = false;
+  let buildingPromptAt = 0, buildingPromptHit = null;
+  function updateBuildingPrompt(force = false) {
+    const prompt = $('buildingPrompt'); if (!prompt) return;
+    const system = W && W.buildingInteriors;
+    if (!onFoot || !system) { prompt.hidden = true; buildingPromptHit = null; return; }
+    if (system.active) {
+      prompt.hidden = false; prompt.textContent = 'E · Gebäude verlassen'; prompt.setAttribute('aria-label', 'Gebäude verlassen'); return;
+    }
+    const now = performance.now();
+    if (force || now - buildingPromptAt > 300) { buildingPromptAt = now; buildingPromptHit = system.nearby(walker.x, walker.z, 3.1); }
+    prompt.hidden = !buildingPromptHit;
+    if (buildingPromptHit) { prompt.textContent = 'E · ' + buildingPromptHit.building.category + ' betreten'; prompt.setAttribute('aria-label', buildingPromptHit.building.category + ' betreten'); }
+  }
+  $('buildingPrompt').addEventListener('click', () => {
+    if (!W || !W.buildingInteriors) return;
+    const entered = W.buildingInteriors.key('KeyE', walker);
+    if (entered) toast(W.buildingInteriors.active ? 'Du bist im ' + W.buildingInteriors.active.category : 'Du bist wieder draussen', 'Gebäude');
+    updateBuildingPrompt(true);
+  });
   function updateInteractUI() {
     $('speedo').hidden = onFoot;
     $('touch').hidden = onFoot;
@@ -350,6 +369,7 @@
     const nz = walker.z + moveZ * speed * dt;
     if (magnitude > 0.04) {
       if (tower && tower.claims(walker, nx, nz)) tower.move(walker, nx, nz);
+      else if (W && W.buildingInteriors && W.buildingInteriors.tryMove(walker, nx, nz)) { /* Interior system owns movement inside a streamed building. */ }
       else {
         const oldY = G.groundY(walker.x, walker.z), nextY = G.groundY(nx, nz);
         const clearOfCar = Math.hypot(nx-P.x,nz-P.z) > pc.spec.L*0.45 + 0.9;
@@ -358,7 +378,8 @@
       }
     }
     const towerY = tower ? tower.walkerY(walker) : null;
-    const floorY = towerY ? towerY.y : G.groundY(walker.x,walker.z)+0.04;
+    const roomY = !towerY && W && W.buildingInteriors ? W.buildingInteriors.floorY(walker) : null;
+    const floorY = towerY ? towerY.y : roomY ? roomY.y : G.groundY(walker.x,walker.z)+0.04;
     // Springen mit der Leertaste (bzw. SPRINGEN-Taste auf dem Handy).
     const jumpKey = k('Space');
     if (jumpKey && !walker.jumpHeld && !walker.air && !(towerY && towerY.snap) && !(tower && tower.locked(walker))) { walker.air = true; walker.vy = 5.6; }
@@ -492,6 +513,10 @@
     if (!running) return;
     if (e.code === 'KeyX') { toggleOnFoot(); return; }
     if (onFoot && G.TOWER && G.TOWER.onKey(e.code)) return;
+    if (onFoot && W && W.buildingInteriors && W.buildingInteriors.key(e.code, walker)) {
+      toast(W.buildingInteriors.active ? 'Du bist im ' + W.buildingInteriors.active.category : 'Du bist wieder draussen', 'Gebäude');
+      updateBuildingPrompt(true); return;
+    }
     if (onFoot) return;
     if (e.code === 'KeyC') cycleCamera();
     if (e.code === 'KeyM') toggleMap();
@@ -864,6 +889,11 @@
     // gameplay resumes so the follow camera frames every selected car centrally.
     camera.clearViewOffset();
     if (onFoot) {
+      const buildingCam = W && W.buildingInteriors && W.buildingInteriors.cameraFor(walker, camPos, look);
+      if (buildingCam) {
+        camera.position.lerp(camPos, 1 - Math.exp(-dt * 10)); camera.lookAt(look);
+        camera.fov += (62-camera.fov)*Math.min(1,dt*3); camera.updateProjectionMatrix(); return;
+      }
       const towerCam = G.TOWER && G.TOWER.cameraFor(walker, camPos, look);
       if (towerCam) {
         if (towerCam === 'snap') camera.position.copy(camPos);
@@ -1251,6 +1281,8 @@
         if (onFoot) updateWalker(dt);
         else { physics(dt); updateGun(dt); }
         if (G.TOWER) G.TOWER.update(dt, onFoot ? walker : null);
+        if (W && W.buildingInteriors) W.buildingInteriors.update(dt, onFoot ? walker : null);
+        updateBuildingPrompt();
         for (const c of traffic) updateAI(c, dt);
         updateHUD(dt);
       } else { pc.root.position.set(P.x, P.y, P.z); pc.root.rotation.y = -P.h; }
@@ -1315,6 +1347,8 @@
     $('pauseModal').hidden = true; pauseWasRunning = false; running = false;
     onFoot = false; walker.root.visible = false; document.body.classList.remove('on-foot'); updateInteractUI();
     if (G.TOWER) G.TOWER.reset();
+    if (W && W.buildingInteriors) W.buildingInteriors.reset(walker);
+    updateBuildingPrompt(true);
     for (const code in keys) keys[code] = false;
     releaseAllTouchKeys();
     if (!$('bigmap').hidden) toggleMap();
@@ -1365,6 +1399,8 @@
 
     // Reset any stale showcase/paused movement and camera state.
     onFoot = false; walker.root.visible = false; document.body.classList.remove('on-foot');
+    if (W && W.buildingInteriors) W.buildingInteriors.reset(walker);
+    updateBuildingPrompt(true);
     P.vx = 0; P.vz = 0; P.vf = 0; P.prevVf = 0;
     P.steer = 0; P.pitch = 0; P.roll = 0; P.yaw = 0; P.slip = 0;
     P.throttle = 0; P.brake = false;
