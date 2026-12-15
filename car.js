@@ -185,8 +185,8 @@
       eye: [-0.15, 0.98, -0.34], lampY: 0.6, camD: 0.4,
       colors: [['Saphirschwarz', 0x0b0d12], ['Alpinweiss', 0xe9ebec], ['BMW-M-Blau', 0x1c69d4], ['São-Paulo-Gelb', 0xe0b41a], ['Toronto-Rot', 0xa3121b]],
       phys: { acc: 12.5, vmax: 80.5, grip: 11.2, hbGrip: 1.6, steer: 0.6, yawK: 1.05, roll: 0.5, brake: 34 },
-      sound: { pulses: 3, cut: 1700, gain: 0.1 },
-      brand: 'bmw', gears: [0, 78, 118, 158, 198, 236, 270, 292], redline: 7500, pops: 0.35,
+      sound: { pulses: 4, cut: 1150, gain: 0.18 },
+      brand: 'bmw', gears: [0, 78, 118, 158, 198, 236, 270, 292], redline: 8000, pops: 0.85,
     },
     {
       id: 'rpz93', custom: 'piranha', name: 'Mowag Piranha 8×8 ', short: 'Piranha', info: '275 PS Detroit-Diesel · 12,3 t · 8×8 · 100 km/h', plate: 'Nuraht47', plateMil: true,
