@@ -283,14 +283,17 @@
       ];
       const exitSpot = candidates.find(([x,z]) => G.cell(x,z) !== 0 && Math.abs(G.groundY(x,z)-G.groundY(P.x,P.z)) < 1.5);
       if (!exitSpot) { toast('Hier ist kein Platz zum Aussteigen'); return; }
+      if (G.TOWER) G.TOWER.reset();
       [walker.x,walker.z] = exitSpot;
       walker.y = G.groundY(walker.x, walker.z) + 0.04; walker.h = P.h;
       walker.root.position.set(walker.x, walker.y, walker.z); walker.root.rotation.y = -walker.h; walker.root.visible = true;
       pc.root.visible = true; onFoot = true;
       toast('Du bist ausgestiegen', 'Fussgängermodus');
     } else {
+      if (G.TOWER && !G.TOWER.canBoardCar()) { toast('Fahr zuerst mit dem Aufzug in die Lobby', G.TOWER.name); return; }
       const d = Math.hypot(walker.x - P.x, walker.z - P.z);
       if (d > 7) { toast('Geh näher an dein Fahrzeug'); return; }
+      if (G.TOWER) G.TOWER.reset();
       onFoot = false; walker.root.visible = false;
       P.vx = P.vz = P.vf = P.prevVf = 0; P.y = roadGroundY(P.x, P.z) + 0.13;
       camYaw = P.h; toast('Du bist eingestiegen', 'Fahrzeug');
@@ -300,19 +303,26 @@
   }
   $('footInteract').addEventListener('click', toggleOnFoot);
   function updateWalker(dt) {
+    const tower = G.TOWER && G.TOWER.ready ? G.TOWER : null;
     const turn = (k('KeyD','ArrowRight') ? 1 : 0) - (k('KeyA','ArrowLeft') ? 1 : 0);
     walker.h += turn * 2.35 * dt;
-    const forward = (k('KeyW','ArrowUp') ? 1 : 0) - (k('KeyS','ArrowDown') ? 1 : 0);
+    let forward = (k('KeyW','ArrowUp') ? 1 : 0) - (k('KeyS','ArrowDown') ? 1 : 0);
+    if (tower && tower.locked(walker)) forward = 0;
     const speed = k('ShiftLeft','ShiftRight') ? 8.2 : 4.8;
     const nx = walker.x + Math.cos(walker.h) * forward * speed * dt;
     const nz = walker.z + Math.sin(walker.h) * forward * speed * dt;
     if (forward) {
-      const oldY = G.groundY(walker.x, walker.z), nextY = G.groundY(nx, nz);
-      const clearOfCar = Math.hypot(nx-P.x,nz-P.z) > pc.spec.L*0.45 + 0.9;
-      const clearOfTraffic = traffic.every((car) => Math.hypot(nx-car.x,nz-car.z) > 2.2);
-      if (G.cell(nx,nz) !== 0 && Math.abs(nextY-oldY) < 1.15 && clearOfCar && clearOfTraffic) { walker.x=nx; walker.z=nz; }
+      if (tower && tower.claims(walker, nx, nz)) tower.move(walker, nx, nz);
+      else {
+        const oldY = G.groundY(walker.x, walker.z), nextY = G.groundY(nx, nz);
+        const clearOfCar = Math.hypot(nx-P.x,nz-P.z) > pc.spec.L*0.45 + 0.9;
+        const clearOfTraffic = traffic.every((car) => Math.hypot(nx-car.x,nz-car.z) > 2.2);
+        if (G.cell(nx,nz) !== 0 && Math.abs(nextY-oldY) < 1.15 && clearOfCar && clearOfTraffic) { walker.x=nx; walker.z=nz; }
+      }
     }
-    walker.y += (G.groundY(walker.x,walker.z)+0.04-walker.y)*Math.min(1,dt*12);
+    const towerY = tower ? tower.walkerY(walker) : null;
+    if (towerY && towerY.snap) walker.y = towerY.y;
+    else walker.y += ((towerY ? towerY.y : G.groundY(walker.x,walker.z)+0.04)-walker.y)*Math.min(1,dt*12);
     walker.root.position.set(walker.x,walker.y,walker.z); walker.root.rotation.y=-walker.h;
     const moving = Math.abs(forward) > 0;
     if (walker.mixer) {
@@ -435,6 +445,7 @@
     if (keys[e.code]) return; keys[e.code] = true;
     if (!running) return;
     if (e.code === 'KeyX') { toggleOnFoot(); return; }
+    if (onFoot && G.TOWER && G.TOWER.onKey(e.code)) return;
     if (onFoot) return;
     if (e.code === 'KeyC') cycleCamera();
     if (e.code === 'KeyM') toggleMap();
@@ -797,6 +808,12 @@
     // gameplay resumes so the follow camera frames every selected car centrally.
     camera.clearViewOffset();
     if (onFoot) {
+      const towerCam = G.TOWER && G.TOWER.cameraFor(walker, camPos, look);
+      if (towerCam) {
+        if (towerCam === 'snap') camera.position.copy(camPos);
+        else camera.position.lerp(camPos, 1 - Math.exp(-dt * (towerCam === 'clip' ? 16 : 8)));
+        camera.lookAt(look); camera.fov += (64-camera.fov)*Math.min(1,dt*3); camera.updateProjectionMatrix(); return;
+      }
       const targetX = walker.x - Math.cos(walker.h) * 5.2;
       const targetZ = walker.z - Math.sin(walker.h) * 5.2;
       camPos.set(targetX, Math.max(walker.y + 2.7, G.groundY(targetX,targetZ) + 1.7), targetZ);
@@ -827,7 +844,7 @@
   const lr = new T.Vector3(), lu = new T.Vector3(), Y = new T.Vector3(0, 1, 0);
   function updateShadow() {
     lr.crossVectors(Y, lightDir).normalize(); lu.crossVectors(lightDir, lr).normalize();
-    const c = tmpV.set(P.x + Math.cos(P.h) * 40, P.y, P.z + Math.sin(P.h) * 40);
+    const c = onFoot ? tmpV.set(walker.x + Math.cos(walker.h) * 12, walker.y, walker.z + Math.sin(walker.h) * 12) : tmpV.set(P.x + Math.cos(P.h) * 40, P.y, P.z + Math.sin(P.h) * 40);
     const tex = 300 / sun.shadow.mapSize.x;
     const cr = Math.round(c.dot(lr) / tex) * tex, cu = Math.round(c.dot(lu) / tex) * tex, cd = c.dot(lightDir);
     sun.target.position.set(0, 0, 0).addScaledVector(lr, cr).addScaledVector(lu, cu).addScaledVector(lightDir, cd);
@@ -1175,6 +1192,7 @@
       if (running) {
         if (onFoot) updateWalker(dt);
         else { physics(dt); updateGun(dt); }
+        if (G.TOWER) G.TOWER.update(dt, onFoot ? walker : null);
         for (const c of traffic) updateAI(c, dt);
         updateHUD(dt);
       } else { pc.root.position.set(P.x, P.y, P.z); pc.root.rotation.y = -P.h; }
@@ -1197,6 +1215,7 @@
     } catch (e) { console.error(e); status('Fehler beim Aufbau: ' + e.message); return; }
     P.x = W.spawn.x; P.z = W.spawn.z; P.h = W.spawn.h; P.y = G.groundY(P.x, P.z) + 0.13; camYaw = P.h;
     makePlayer(); buildTraffic(); applyQuality(); applyTime(); buildStartUI();
+    if (G.TOWER) { try { G.TOWER.init(scene, { toast }); } catch (e) { console.error('Lakeside Tower:', e); } }
     let ready = false;
     const finish = () => { if (ready) return; ready = true; status(`${W.stats.roads} Strassen · ${W.stats.buildings} Gebäude · echtes Gelände`); $('go').disabled = false; $('go').textContent = 'IN LUZERN STARTEN'; };
     G.manager.onLoad = finish; setTimeout(finish, 6000);
@@ -1237,6 +1256,7 @@
   function backToMainMenu() {
     $('pauseModal').hidden = true; pauseWasRunning = false; running = false;
     onFoot = false; walker.root.visible = false; document.body.classList.remove('on-foot'); updateInteractUI();
+    if (G.TOWER) G.TOWER.reset();
     for (const code in keys) keys[code] = false;
     releaseAllTouchKeys();
     if (!$('bigmap').hidden) toggleMap();
