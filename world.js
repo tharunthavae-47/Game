@@ -232,6 +232,7 @@
       NE.land = land; NE.render = render;
       out.prepared = prepareRoads();
       flattenTerrain(out.prepared, land, render, wet);
+      if (G.TOWER) G.TOWER.flatten(NE, land, render, wet);
     }
 
     const CB = (out.CB = { x0: -1820, z0: -1530, x1: 2330, z1: 1650 });
@@ -268,6 +269,9 @@
         }
       }
     }
+
+    // Baufeld des Lakeside Tower: keine Vegetation, Laternen oder Autos auf dem Vorplatz.
+    if (G.TOWER) G.TOWER.reserve(CB, cellData);
 
     G.cell = (x, z) => {
       const ix = Math.floor(x - CB.x0), iz = Math.floor(z - CB.z0);

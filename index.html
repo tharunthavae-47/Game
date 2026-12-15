@@ -657,7 +657,24 @@
 
   /* Im laufenden Spiel darf das Startmenü niemals sichtbar bleiben. */
 #start[hidden] { display:none !important; visibility:hidden !important; pointer-events:none !important; }
-#start:not([hidden]) { visibility:visible; }
+  #start:not([hidden]) { visibility:visible; }
+
+  /* Aufzug im Lakeside Tower */
+  #liftPanel { position:fixed; z-index:31; right:max(14px,env(safe-area-inset-right)); top:50%; transform:translateY(-50%); width:min(330px,calc(100vw - 28px)); max-height:calc(100dvh - 120px); padding:14px; display:flex; flex-direction:column; gap:10px; color:var(--text); font-family:Geist,sans-serif; pointer-events:auto; }
+  #liftPanel[hidden], #liftRide[hidden] { display:none !important; }
+  .liftHead { display:flex; flex-direction:column; gap:4px; }
+  .liftHead h2 { margin:0; font-size:11px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+  .liftHead p { margin:0; display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+  #liftCurrent { font-size:20px; font-weight:700; }
+  #liftTheme { font-size:13px; color:var(--m1); }
+  .liftButtons { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; overflow-y:auto; padding-right:2px; }
+  .liftButtons button { min-height:38px; border-radius:9px; border:1px solid var(--line); background:rgba(255,255,255,.06); color:var(--text); font:600 13px Geist,sans-serif; cursor:pointer; touch-action:manipulation; }
+  .liftButtons button.wide { grid-column:span 3; }
+  .liftButtons button:hover:not(:disabled), .liftButtons button:focus-visible { background:rgba(28,105,212,.38); border-color:var(--blue); outline:none; }
+  .liftButtons button[aria-current="true"] { background:var(--blue); border-color:var(--blue); cursor:default; }
+  .liftHint { margin:0; font-size:12px; line-height:1.45; color:var(--muted); }
+  #liftRide { position:fixed; z-index:31; top:max(74px,calc(env(safe-area-inset-top) + 64px)); left:50%; transform:translateX(-50%); padding:10px 18px; font:700 18px Geist,sans-serif; color:#ffb45e; letter-spacing:.04em; }
+  @media (hover:none) and (pointer:coarse) { .liftHint { display:none; } }
 </style>
 <script src="./data.js"></script>
 <script src="./dem.js"></script>
@@ -769,6 +786,15 @@
     <button class="pedal gas" data-key="ShiftLeft" aria-label="Sprinten gedrückt halten"><span>🏃</span><span>SPRINT</span></button>
   </div>
   <button id="footInteract" type="button">AUSSTEIGEN</button>
+  <section id="liftPanel" class="panel" hidden aria-labelledby="liftTitle">
+    <div class="liftHead">
+      <h2 id="liftTitle">Aufzug · Lakeside Tower</h2>
+      <p><span id="liftCurrent">Lobby</span><span id="liftTheme">Lobby</span></p>
+    </div>
+    <div id="liftButtons" class="liftButtons" role="group" aria-label="Etage wählen"></div>
+    <p class="liftHint">Etage antippen · Tastatur: R hoch · F runter · G Lobby · T Sky Lounge</p>
+  </section>
+  <div id="liftRide" class="panel" hidden role="status" aria-live="polite"></div>
   <div id="rotateHint" aria-live="polite"><div class="rotateCard"><div class="rotateIcon">📱</div><strong>Bitte Handy drehen</strong><span>Bitte drehe dein Handy ins Querformat, um DRIVE47 zu starten.</span></div></div>
   <div id="bigmap" hidden><canvas id="bigmapCanvas" aria-label="Stadtkarte Luzern"></canvas></div>
 </div>
@@ -860,8 +886,9 @@
 </script>
 <script src="./lib.js?v=20261210a"></script>
 <script src="./car.js?v=20261204c"></script>
-<script src="./world.js?v=20261210e"></script>
-<script src="./game.js?v=20261214d"></script>
+<script src="./world.js?v=20261215a"></script>
+<script src="./tower.js?v=20261215a"></script>
+<script src="./game.js?v=20261215a"></script>
 <script type="module">
   const status = document.getElementById('status');
   const withTimeout = (promise, ms) => Promise.race([
@@ -881,15 +908,16 @@
       import('three/addons/postprocessing/OutputPass.js'),
       import('three/addons/postprocessing/SMAAPass.js'),
       import('three/addons/loaders/GLTFLoader.js'),
-      import('three/addons/utils/BufferGeometryUtils.js')
+      import('three/addons/utils/BufferGeometryUtils.js'),
+      import('three/addons/loaders/DRACOLoader.js')
     ]), 18000);
-    const [THREE, skyMod, waterMod, composerMod, renderMod, bloomMod, shaderMod, outputMod, smaaMod, gltfMod, geometryMod] = modules;
+    const [THREE, skyMod, waterMod, composerMod, renderMod, bloomMod, shaderMod, outputMod, smaaMod, gltfMod, geometryMod, dracoMod] = modules;
     window.THREE = THREE;
     window.ADDONS = {
       Sky: skyMod.Sky, Water: waterMod.Water, EffectComposer: composerMod.EffectComposer,
       RenderPass: renderMod.RenderPass, UnrealBloomPass: bloomMod.UnrealBloomPass,
       ShaderPass: shaderMod.ShaderPass, OutputPass: outputMod.OutputPass,
-      SMAAPass: smaaMod.SMAAPass, GLTFLoader: gltfMod.GLTFLoader,
+      SMAAPass: smaaMod.SMAAPass, GLTFLoader: gltfMod.GLTFLoader, DRACOLoader: dracoMod.DRACOLoader,
       mergeGeometries: geometryMod.mergeGeometries
     };
 
