@@ -1,5 +1,5 @@
 (window.__parts = window.__parts || []).push(function () {
-  // Begehbares Hochhaus "Lakeside Tower" am Inseliquai neben dem KKL.
+  // Begehbares Hochhaus "Nuraht47 Tower" .
   // Modell: models/london_skyscraper.glb (Draco-komprimiert), lokale Einheiten = Meter.
   // Alle Grundriss-Koordinaten unten sind im lokalen Modellraum (x/z), y = Höhe im Modell.
   const T = window.THREE, G = window.G, A = window.ADDONS;
@@ -39,7 +39,7 @@
   const levelShort = (L) => L === 0 ? 'L' : L === TOP ? 'SKY' : String(L);
 
   const B = (G.TOWER = {
-    ready: false, level: null, stair: null, base: null, PY: 0, site: SITE, name: 'Lakeside Tower',
+    ready: false, level: null, stair: null, base: null, PY: 0, site: SITE, name: 'Nuraht47 Tower',
     entrance: 0, towerMode: false, shown: '', amb: null, ui: {},
   });
   const lift = { level: 0, y: GROUND, state: 'idle', target: 0, v: 0, door: 0, shownNum: '' };
@@ -283,7 +283,7 @@
   B.init = (scene, opts) => {
     hooks = opts || hooks;
     if (B.base === null) { B.base = G.groundY(SITE.x, SITE.z); B.PY = B.base + 0.12 - GROUND; }
-    root = new T.Group(); root.name = 'LakesideTower'; root.position.set(SITE.x, B.PY, SITE.z); root.rotation.y = ROT; scene.add(root);
+    root = new T.Group(); root.name = 'Nuraht47Tower'; root.position.set(SITE.x, B.PY, SITE.z); root.rotation.y = ROT; scene.add(root);
     interior = new T.Group(); root.add(interior);
     B.amb = new T.AmbientLight(0xfff0dc, 0); scene.add(B.amb);
     buildEntrance(); buildLobbyShaft(); buildCab(); buildLiftUI();
@@ -361,7 +361,7 @@
     part(g, UB, MAT.light, (ENTR.o0 + ENTR.o1) / 2, hdr - 0.02, zc - 0.17, 0.5, 0.03, 0.05, false);
     part(g, UB, MAT.dark, (ENTR.o0 + ENTR.o1) / 2, y0 + 0.006, zc - 1.0, 2.6, 0.012, 1.6, false);
     part(g, UB, MAT.dark, (ENTR.o0 + ENTR.o1) / 2, y0 + 0.006, zc + 1.0, 2.6, 0.012, 1.6, false);
-    const tex = signTexture('LAKESIDE TOWER', 'Luzern · Inseliquai', 1024, 160);
+    const tex = signTexture('Nuraht47 TOWER', 'Luzern · Inseliquai', 1024, 160);
     const sign = new T.Mesh(new T.PlaneGeometry(3.6, 0.56), new T.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.5, roughness: 0.5 }));
     sign.position.set((ENTR.o0 + ENTR.o1) / 2, (hdr + top) / 2, zc - 0.16); sign.rotation.y = Math.PI; g.add(sign);
     const lw = (ENTR.o1 - ENTR.o0) / 2 + 0.02, mk = () => {
