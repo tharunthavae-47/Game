@@ -652,7 +652,7 @@
       $('weapon').classList.toggle('reloading', reloading);
     }
   }
-  // DRIVE47 Fahrmodell: sanfte Antriebsreaktion, Bremsmoment, Reifenkräfte und Gewichtsverlagerung.
+  // DRIVE47 Fahrmodell: getrennte Vorwärts- und Rückwärts-Antriebslogik.
   function physics(dt) {
     const S = pc.spec, PH = S.phys;
     const up = k('KeyW', 'ArrowUp'), dn = k('KeyS', 'ArrowDown'), lf = k('KeyA', 'ArrowLeft'), rt = k('KeyD', 'ArrowRight'), hb = k('Space'), boost = k('ShiftLeft', 'ShiftRight');
@@ -662,47 +662,49 @@
     const cell = G.cell(P.x, P.z), onRoad = cell === 2;
     const speed = Math.abs(vf);
     const vmax = PH.vmax * (boost ? 1.08 : 1);
+    const reverseMax = Math.min(PH.heavy ? 6.2 : 9.5, vmax * 0.20);
     const brakeA = PH.brake ?? 28;
+    const wantsForward = up && !dn;
+    const wantsReverse = dn && !up;
 
-    // Gaspedal und Motor reagieren nicht schlagartig, sondern mit leichter Verzögerung.
-    const targetThrottle = up && !(dn && vf > 0.5) ? 1 : 0;
+    // Gas wird nur gegeben, wenn das Fahrzeug bereits in die gewünschte Richtung
+    // rollt oder praktisch steht. Beim Richtungswechsel wird zuerst sauber gebremst.
+    const canDriveForward = wantsForward && vf >= -0.35;
+    const canDriveReverse = wantsReverse && vf <= 0.35;
+    const targetThrottle = canDriveForward || canDriveReverse ? 1 : 0;
     P.throttle += (targetThrottle - P.throttle) * Math.min(1, dt * (targetThrottle > P.throttle ? 4.8 : 7.5));
     P.brake = false;
 
-    // Motorleistung nimmt mit steigender Geschwindigkeit ab; Schub und Luftwiderstand
-    // sorgen dafür, dass jedes Fahrzeug seine eigene Höchstgeschwindigkeit erreicht.
-    if (dn && vf > 0.35) {
-      vf = Math.max(0, vf - brakeA * dt);
-      P.brake = true;
-    } else if (dn && vf < -0.35) {
+    if (wantsForward && vf < -0.35) {
       vf = Math.min(0, vf + brakeA * dt);
       P.brake = true;
-    } else if (up && vf < -0.35) {
-      vf = Math.min(0, vf + brakeA * 0.72 * dt);
+    } else if (wantsReverse && vf > 0.35) {
+      vf = Math.max(0, vf - brakeA * dt);
       P.brake = true;
-    } else if (dn) {
-      vf = Math.max(-Math.min(13, vmax * 0.22), vf - PH.acc * 0.42 * dt);
-      P.throttle = 0.28;
-    } else {
+    } else if (canDriveForward && P.throttle > 0.001) {
+      const powerFade = G.clamp(1 - Math.pow(Math.max(0, vf) / vmax, 1.55), 0.08, 1);
+      vf += PH.acc * P.throttle * (boost ? 1.18 : 1) * powerFade * dt;
+    } else if (canDriveReverse && P.throttle > 0.001) {
+      // Rückwärtsgang hat ein eigenes, kräftiges Antriebsmoment und eine
+      // realistische, niedrigere Höchstgeschwindigkeit – keine Dauerbremsung.
+      const reverseFade = G.clamp(1 - Math.pow(Math.abs(Math.min(0, vf)) / reverseMax, 1.35), 0.12, 1);
+      vf -= PH.acc * 0.58 * P.throttle * reverseFade * dt;
+    } else if (!up && !dn) {
       const engineBrake = 1.15 + speed * 0.035;
       vf -= Math.sign(vf) * Math.min(speed, engineBrake * dt);
     }
 
-    if (!P.brake && P.throttle > 0.001 && vf >= -0.35) {
-      const powerFade = G.clamp(1 - Math.pow(speed / vmax, 1.55), 0.08, 1);
-      vf += PH.acc * P.throttle * (boost ? 1.18 : 1) * powerFade * dt;
-    }
     if (hb) {
-      vf -= Math.sign(vf) * Math.min(speed, (PH.heavy ? 3.2 : 5.5) * dt);
+      vf -= Math.sign(vf) * Math.min(Math.abs(vf), (PH.heavy ? 3.2 : 5.5) * dt);
       P.brake = true;
     }
 
-    // Aerodynamischer Widerstand und Rollwiderstand.
+    // Aerodynamischer Widerstand und Rollwiderstand wirken in beide Richtungen.
     const aero = 0.00062 * vf * Math.abs(vf);
     const rolling = speed > 0.05 ? 0.13 + speed * 0.012 : 0;
     vf -= (aero + Math.sign(vf) * rolling) * dt;
     vf -= 9.81 * Math.sin(P.pitch) * dt;
-    vf = G.clamp(vf, -Math.min(13, vmax * 0.22), vmax);
+    vf = G.clamp(vf, -reverseMax, vmax);
 
     // Lenkeinschlag wird weich aufgebaut und bei hohem Tempo deutlich reduziert.
     P.steer += (((rt ? 1 : 0) - (lf ? 1 : 0)) - P.steer) * (1 - Math.exp(-dt * 5.5));
