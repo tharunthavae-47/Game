@@ -682,7 +682,10 @@
   @media (hover:none) and (pointer:coarse) and (orientation:landscape) and (max-height:600px) {
     .footJoystick { width:clamp(104px,18vh,132px); height:clamp(104px,18vh,132px); }
   }
-
+  #buildingPrompt { position:fixed; z-index:30; left:50%; bottom:max(26px,calc(env(safe-area-inset-bottom) + 22px)); transform:translateX(-50%); padding:12px 18px; color:var(--text); font:600 14px Geist,sans-serif; cursor:pointer; pointer-events:auto; }
+  #buildingPrompt[hidden] { display:none !important; }
+  #buildingPrompt:focus-visible { outline:2px solid var(--m1); outline-offset:3px; }
+  @media (hover:none) and (pointer:coarse) { .liftHint { display:none; } #buildingPrompt { bottom:max(138px,calc(env(safe-area-inset-bottom) + 132px)); } }
 </style>
 <script src="./data.js"></script>
 <script src="./dem.js"></script>
@@ -746,6 +749,7 @@
     <span id="found">Entdeckt: 0 / 12</span>
   </div>
   <div id="toast" class="panel" role="status" aria-live="polite"><span id="toastLabel"></span><span id="toastText"></span></div>
+  <button id="buildingPrompt" class="panel" type="button" hidden aria-label="Gebäude betreten">E · Gebäude betreten</button>
   <div id="miniWrap"><canvas id="mini" width="184" height="184" aria-label="Minikarte"></canvas></div>
   <button id="menuBtn" type="button" aria-label="Menü öffnen"><span class="garageIcon">☰</span><span>Menü</span></button>
   <button id="cameraBtn" class="cameraTouch" type="button" aria-label="Kameraansicht wechseln"><span aria-hidden="true">📷</span><span>KAMERA</span></button>
@@ -897,9 +901,9 @@
 </script>
 <script src="./lib.js?v=20261210a"></script>
 <script src="./car.js?v=20261204c"></script>
-<script src="./world.js?v=20261215a"></script>
+<script src="./world.js?v=20261215c"></script>
 <script src="./tower.js?v=20261215b"></script>
-<script src="./game.js?v=20261215b"></script>
+<script src="./game.js?v=20261215c"></script>
 <script type="module">
   const status = document.getElementById('status');
   const withTimeout = (promise, ms) => Promise.race([

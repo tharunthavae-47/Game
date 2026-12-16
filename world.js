@@ -770,6 +770,23 @@
     // Separate, chunk-batched geometry for per-building architectural details.
     const DB = bucketMap();
     const quadV = (b, p0, p1, p2, p3, n, uv, c0, c1) => { const P = [p0, p1, p2, p0, p2, p3], U = [uv[0], uv[1], uv[2], uv[0], uv[2], uv[3]], C = [c0, c0, c1, c0, c1, c1]; for (let i = 0; i < 6; i++) V(b, P[i][0], P[i][1], P[i][2], n[0], n[1], n[2], U[i][0], U[i][1], C[i]); };
+    // Lässt eine echte, bodentiefe Türöffnung in einer triangulierten Fassadenfläche frei.
+    function quadDoor(b, p0, p1, p2, p3, n, uv, c0, c1, fraction, vBottom, vTop) {
+      const sample = (u, v) => {
+        const a = 1 - u, d = 1 - v;
+        const pos = [0, 1, 2].map((k) => p0[k] * a * d + p1[k] * u * d + p2[k] * u * v + p3[k] * a * v);
+        const tex = [0, 1].map((k) => uv[0][k] * a * d + uv[1][k] * u * d + uv[2][k] * u * v + uv[3][k] * a * v);
+        const col = [0, 1, 2].map((k) => c0[k] * d + c1[k] * v);
+        return { pos, tex, col };
+      };
+      const add = (u0, v0, u1, v1) => {
+        if (u1 - u0 < 1e-5 || v1 - v0 < 1e-5) return;
+        const a = sample(u0, v0), bb = sample(u1, v0), c = sample(u1, v1), d = sample(u0, v1);
+        quadV(b, a.pos, bb.pos, c.pos, d.pos, n, [a.tex, bb.tex, c.tex, d.tex], a.col, c.col);
+      };
+      const half = Math.min(0.18, 0.82 / Math.max(1.4, Math.hypot(p1[0] - p0[0], p1[2] - p0[2])));
+      add(0, 0, 1, vBottom); add(0, vBottom, 0.5 - half, vTop); add(0.5 + half, vBottom, 1, vTop); add(0, vTop, 1, 1);
+    }
     const tri = new T.Vector3(), e1 = new T.Vector3(), e2 = new T.Vector3();
     function face(b, verts, uvs, col, cx, cz) {
       e1.set(verts[1][0] - verts[0][0], verts[1][1] - verts[0][1], verts[1][2] - verts[0][2]);
@@ -820,6 +837,8 @@
       quadV(b, [c[0][0], y1, c[0][1]], [c[1][0], y1, c[1][1]], [c[2][0], y1, c[2][1]], [c[3][0], y1, c[3][1]], UP, [[0, 0], [hu, 0], [hu, hv], [0, hv]], topCol, topCol);
     }
 
+    // Kleine Metadaten bleiben für alle Gebäude erhalten; Räume und Ausstattung werden später erst in Spielnähe erzeugt.
+    out.interiorBuildings = [];
     // Eigenes Landmark-Modell für den Bahnhof Luzern.
     const stationCenter = G.ll(47.0502, 8.3099);
     const stationX = stationCenter[0], stationZ = stationCenter[1];
@@ -845,6 +864,17 @@
       const gys = pts.map((p) => G.groundY(p[0], p[1]));
       const baseY = Math.min(...gys) - 1.5, topG = Math.max(...gys), wallTop = topG + h;
       const key = ck(cx, cz);
+      let doorEdge = -1, doorLen = 0;
+      for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n], len = Math.hypot(q[0] - p[0], q[1] - p[1]); if (len > doorLen) { doorLen = len; doorEdge = i; } }
+      const towerLandmark = G.TOWER && Math.hypot(cx - G.TOWER.site.x, cz - G.TOWER.site.z) < 45;
+      const roomArea = A >= 22 && doorLen >= 2.6 && h >= 3.1 && !towerLandmark;
+      if (roomArea) {
+        const p = pts[doorEdge], q = pts[(doorEdge + 1) % n], dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz), nx = sgn * dz / len, nz = -sgn * dx / len;
+        const floorY = G.groundY(cx, cz) + 0.035;
+        const category = shop ? 'Laden' : kind === 1 ? 'Kirche' : kind === 2 ? 'Öffentliches Gebäude' : h > 14 ? 'Wohnhaus' : 'Haus';
+        out.interiorBuildings.push({ id: bi, pts, outline: pts.flat(), cx, cz, area: A, height: h, floorY, floors: Math.max(1, Math.min(6, Math.floor(h / 3.2))), category, shop,
+          obb: obbOf(pts), door: { x: (p[0] + q[0]) / 2, z: (p[1] + q[1]) / 2, nx, nz, tx: dx / len, tz: dz / len, len } });
+      }
       for (let i = 0; i < n; i++) {
         const p = pts[i], q = pts[(i + 1) % n], dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz); if (L < 0.05) continue;
         const nn = [(sgn * dz) / L, 0, (-sgn * dx) / L];
@@ -855,16 +885,29 @@
         const fb = BB.at(variant + '|' + key);
         if (shop) {
           const sb = BB.at('shop|' + key), sbays = Math.max(1, Math.round(L / 4.6));
-          quadV(sb, [p[0], eg, p[1]], [q[0], eg, q[1]], [q[0], eg + 4.2, q[1]], [p[0], eg + 4.2, p[1]], nn, [[0, 0.01], [sbays, 0.01], [sbays, 0.99], [0, 0.99]], tintAO, WHITE);
+          const shopFace = [[p[0], eg, p[1]], [q[0], eg, q[1]], [q[0], eg + 4.2, q[1]], [p[0], eg + 4.2, p[1]]];
+          if (i === doorEdge && roomArea) quadDoor(sb, ...shopFace, nn, [[0, 0.01], [sbays, 0.01], [sbays, 0.99], [0, 0.99]], tintAO, WHITE, 0.5, 0, 2.25 / 4.2);
+          else quadV(sb, ...shopFace, nn, [[0, 0.01], [sbays, 0.01], [sbays, 0.99], [0, 0.99]], tintAO, WHITE);
           quadV(fb, [p[0], baseY, p[1]], [q[0], baseY, q[1]], [q[0], eg, q[1]], [p[0], eg, p[1]], nn, [[0.02, 0.03], [0.04, 0.03], [0.04, 0.05], [0.02, 0.05]], tintAO, tintAO);
         }
         const yb = shop ? start : baseY;
-        quadV(fb, [p[0], yb, p[1]], [q[0], yb, q[1]], [q[0], wallTop, q[1]], [p[0], wallTop, p[1]], nn, [[0, (yb - start) / fh], [bays, (yb - start) / fh], [bays, floors], [0, floors]], shop ? tint.map((v) => v * 0.85) : tintAO, tint);
+        const facadeFace = [[p[0], yb, p[1]], [q[0], yb, q[1]], [q[0], wallTop, q[1]], [p[0], wallTop, p[1]]];
+        const facadeUv = [[0, (yb - start) / fh], [bays, (yb - start) / fh], [bays, floors], [0, floors]], facadeBottom = shop ? tint.map((v) => v * 0.85) : tintAO;
+        if (i === doorEdge && roomArea && !shop) {
+          const doorBottom = G.clamp((eg - yb) / (wallTop - yb), 0, 1), doorTop = G.clamp((eg + 2.35 - yb) / (wallTop - yb), 0, 1);
+          quadDoor(fb, ...facadeFace, nn, facadeUv, facadeBottom, tint, 0.5, doorBottom, doorTop);
+        } else quadV(fb, ...facadeFace, nn, facadeUv, facadeBottom, tint);
         if (A >= 45 && L > 1.6) {
           const tx = dx / L, tz = dz / L, tb = DB.at('trim|' + key);
           const historic = variant === 'old' || variant === 'classic' || kind === 1 || kind === 2;
           // Stone socle grounds the building instead of the wall just vanishing into the terrain.
-          if (!shop) ledge(tb, p, q, nn, tx, tz, baseY, eg + (historic ? 0.85 : 0.5), 0.07, historic ? socleCol : socleModern, false);
+          if (!shop) {
+            if (i === doorEdge && roomArea) {
+              const half = Math.min(0.18, 0.82 / L), point = (t) => [p[0] + dx * t, p[1] + dz * t];
+              ledge(tb, p, point(0.5 - half), nn, tx, tz, baseY, eg + (historic ? 0.85 : 0.5), 0.07, historic ? socleCol : socleModern, false);
+              ledge(tb, point(0.5 + half), q, nn, tx, tz, baseY, eg + (historic ? 0.85 : 0.5), 0.07, historic ? socleCol : socleModern, false);
+            } else ledge(tb, p, q, nn, tx, tz, baseY, eg + (historic ? 0.85 : 0.5), 0.07, historic ? socleCol : socleModern, false);
+          }
           // Shop fascia above the display windows.
           else ledge(tb, p, q, nn, tx, tz, eg + 4.05, eg + 4.5, 0.16, fasciaCol, true);
           if (historic && h >= 6) {
@@ -1019,6 +1062,17 @@
         }
       }
     });
+    // Nur schmale Durchgänge an den tatsächlich modellierten Eingängen freigeben.
+    for (const b of out.interiorBuildings) {
+      const d = b.door;
+      for (let along = -0.82; along <= 0.82; along += 0.25) for (let depth = -0.85; depth <= 0.6; depth += 0.25) {
+        const x = d.x + d.tx * along + d.nx * depth, z = d.z + d.tz * along + d.nz * depth;
+        const ix = Math.floor(x - CB.x0), iz = Math.floor(z - CB.z0);
+        if (ix < 0 || iz < 0 || ix >= CB.w || iz >= CB.h) continue;
+        const k = (iz * CB.w + ix) * 4;
+        if (cellData[k + 2] < 128) { cellData[k] = 255; cellData[k + 1] = 0; cellData[k + 2] = 0; cellData[k + 3] = 255; }
+      }
+    }
     flush(BB, (m) => facM[m], world, true);
     flush(DB, (m) => facM[m], world, true);
     flush(KB, (m) => facM[m], world, true);
@@ -1505,6 +1559,157 @@
       luzern: out.spawn,
       littau: nearestRoadSpawn(47.053061, 8.257097),
       emmen: nearestRoadSpawn(47.07061, 8.28246),
+    };
+    // ---------- Prozedurale Gebäude-Innenräume (nur in der Nähe laden) ----------
+    const roomFloorMat = new T.MeshStandardMaterial({ color: 0x827568, roughness: 0.92, side: T.DoubleSide });
+    const roomCeilMat = new T.MeshStandardMaterial({ color: 0xc9c4bb, roughness: 0.95, side: T.DoubleSide });
+    const roomWallMat = new T.MeshStandardMaterial({ color: 0xb7afa3, roughness: 0.88 });
+    const roomWoodMat = new T.MeshStandardMaterial({ color: 0x654b37, roughness: 0.78 });
+    const roomDeskMat = new T.MeshStandardMaterial({ color: 0xc5b9a7, roughness: 0.72 });
+    const roomSeatMat = new T.MeshStandardMaterial({ color: 0x58636a, roughness: 0.88 });
+    const roomPlantMat = new T.MeshStandardMaterial({ color: 0x3f693d, roughness: 0.9 });
+    const roomGlassMat = new T.MeshPhysicalMaterial({ color: 0x9dbbc9, roughness: 0.2, metalness: 0.12, transparent: true, opacity: 0.54, side: T.DoubleSide, depthWrite: false });
+    const roomMetalMat = new T.MeshStandardMaterial({ color: 0x343b40, roughness: 0.42, metalness: 0.6 });
+    const rBox = new T.BoxGeometry(1, 1, 1);
+    const activeRoom = { current: null, prompt: null, nearby: new Set(), lastSearch: 0 };
+    const roomCellSize = 120, roomsByCenter = new Map(), roomsByDoor = new Map();
+    const roomCellKey = (x, z) => Math.floor(x / roomCellSize) + ',' + Math.floor(z / roomCellSize);
+    const addRoomIndex = (index, x, z, b) => { const k = roomCellKey(x, z); let list = index.get(k); if (!list) index.set(k, list = []); list.push(b); };
+    const nearbyRooms = (index, x, z, radius) => {
+      const out = [], x0 = Math.floor((x - radius) / roomCellSize), x1 = Math.floor((x + radius) / roomCellSize), z0 = Math.floor((z - radius) / roomCellSize), z1 = Math.floor((z + radius) / roomCellSize);
+      for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) { const list = index.get(ix + ',' + iz); if (list) out.push(...list); }
+      return out;
+    };
+    for (const b of out.interiorBuildings) { addRoomIndex(roomsByCenter, b.cx, b.cz, b); addRoomIndex(roomsByDoor, b.door.x, b.door.z, b); }
+    const pointIn = (b, x, z) => pip(x, z, b.outline);
+    const doorDistance = (b, x, z) => Math.hypot(x - b.door.x, z - b.door.z);
+    function createRoom(b) {
+      if (b.room) return;
+      const root = new T.Group(); root.visible = false; world.add(root); b.room = root;
+      const shape = new T.Shape(b.pts.map(([x, z]) => new T.Vector2(x, -z)));
+      const floor = new T.Mesh(new T.ShapeGeometry(shape), roomFloorMat); floor.rotation.x = -Math.PI / 2; floor.position.y = b.floorY; floor.receiveShadow = true; root.add(floor);
+      const capHeight = Math.min(3.05, b.height - 0.12);
+      if (capHeight > 2.4) { const ceiling = new T.Mesh(new T.ShapeGeometry(shape), roomCeilMat); ceiling.rotation.x = -Math.PI / 2; ceiling.position.y = b.floorY + capHeight; ceiling.receiveShadow = true; root.add(ceiling); }
+      const o = b.obb; b.obstacles = [];
+      if (o && o.hu > 2.4 && o.hv > 2.1) {
+        const place = (geo, mat, u, v, y, sx, sy, sz, rot = 0) => {
+          const x = o.cx + o.ux * u + o.vx * v, z = o.cz + o.uz * u + o.vz * v;
+          const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = Math.atan2(-o.uz, o.ux) + rot; m.scale.set(sx, sy, sz); m.castShadow = true; m.receiveShadow = true; root.add(m);
+          if (sx > 0.34 && sz > 0.34) b.obstacles.push({ u, v, hu: sx * 0.5 + 0.28, hv: sz * 0.5 + 0.28 });
+          return m;
+        };
+        const y = b.floorY, hu = Math.min(o.hu - 0.8, 8), hv = Math.min(o.hv - 0.8, 7);
+        // A short partition creates a small entry vestibule while keeping a clear path from the door.
+        if (hu > 3.3 && hv > 3.4) place(rBox, roomWallMat, -hu * 0.25, hv * 0.22, y + 1.25, 0.12, 2.5, hv * 0.6);
+        if (b.category === 'Laden') {
+          place(rBox, roomWoodMat, 0, -hv * 0.2, y + 0.58, Math.min(hu * 0.8, 4.4), 1.16, 0.72);
+          for (let i = -1; i <= 1; i++) place(rBox, roomDeskMat, i * Math.min(1.2, hu * 0.25), hv * 0.62, y + 1.15, 0.42, 2.3, 0.38);
+        } else if (b.category === 'Kirche') {
+          for (let i = -2; i <= 2; i++) for (let j = 0; j < 4; j++) place(rBox, roomWoodMat, i * Math.min(1.3, hu * 0.22), (j - 1.5) * Math.min(1.4, hv * 0.19), y + 0.55, Math.min(hu * 0.36, 2.2), 0.18, 0.62);
+        } else if (b.category === 'Wohnhaus') {
+          place(rBox, roomDeskMat, -hu * 0.28, -hv * 0.18, y + 0.38, 1.4, 0.76, 1.2);
+          place(rBox, roomSeatMat, hu * 0.25, hv * 0.15, y + 0.42, Math.min(hu * 0.55, 2.7), 0.84, 0.92);
+          place(rBox, roomWoodMat, 0, hv * 0.62, y + 0.55, Math.min(hu * 0.65, 3.2), 1.1, 0.65);
+        } else {
+          place(rBox, roomDeskMat, -hu * 0.25, hv * 0.14, y + 0.42, Math.min(hu * 0.6, 3.0), 0.84, 1.25);
+          place(rBox, roomSeatMat, hu * 0.24, -hv * 0.22, y + 0.42, Math.min(hu * 0.48, 2.3), 0.84, 1.0);
+          place(rBox, roomWoodMat, 0, hv * 0.62, y + 0.5, Math.min(hu * 0.65, 3.2), 1.0, 0.55);
+        }
+        if (hu > 4.2 && hv > 4.2) for (const [u, v] of [[-hu * 0.72, -hv * 0.7], [hu * 0.72, hv * 0.7]]) {
+          const pot = place(new T.CylinderGeometry(0.16, 0.22, 0.36, 8), roomMetalMat, u, v, y + 0.18, 1, 1, 1);
+          place(new T.SphereGeometry(0.4, 8, 6), roomPlantMat, u, v, y + 0.65, 1, 1, 1);
+          pot.castShadow = true;
+        }
+      }
+      const d = b.door, door = new T.Group(); door.position.set(d.x, b.floorY, d.z); door.rotation.y = Math.atan2(-d.tz, d.tx); world.add(door); b.doorGroup = door;
+      const width = 1.64, height = 2.32;
+      const frame = (x, y, z, sx, sy, sz) => { const m = new T.Mesh(rBox, roomMetalMat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); door.add(m); };
+      frame(-width / 2, height / 2, 0, 0.08, height, 0.12); frame(width / 2, height / 2, 0, 0.08, height, 0.12); frame(0, height, 0, width + 0.08, 0.08, 0.12);
+      b.doorLeaves = [];
+      for (const side of [-1, 1]) {
+        const leaf = new T.Group(); leaf.position.x = side * width * 0.25; door.add(leaf);
+        const pane = new T.Mesh(rBox, roomGlassMat); pane.position.y = height / 2; pane.scale.set(width * 0.49, height - 0.1, 0.035); leaf.add(pane);
+        const stile = new T.Mesh(rBox, roomMetalMat); stile.position.set(side * width * 0.245, height / 2, 0); stile.scale.set(0.045, height, 0.075); leaf.add(stile);
+        b.doorLeaves.push({ group: leaf, side });
+      }
+      b.doorOpen = 0;
+    }
+    function disposeRoom(b) {
+      if (!b.room) return;
+      world.remove(b.room); world.remove(b.doorGroup);
+      for (const r of [b.room, b.doorGroup]) r.traverse((o) => { if (o.geometry && o.geometry !== rBox) o.geometry.dispose(); });
+      b.room = b.doorGroup = null; b.doorLeaves = null; b.doorOpen = 0;
+    }
+    function nearestDoor(x, z, maxDist) {
+      let best = null, bestD = maxDist;
+      for (const b of nearbyRooms(roomsByDoor, x, z, maxDist)) { const d = doorDistance(b, x, z); if (d < bestD) { best = b; bestD = d; } }
+      return best ? { building: best, distance: bestD } : null;
+    }
+    out.buildingInteriors = {
+      records: out.interiorBuildings, active: null,
+      nearby(x, z, maxDist = 3.0) { return nearestDoor(x, z, maxDist); },
+      enter(w, b = null) {
+        if (!w || this.active) return false;
+        const hit = b ? { building: b, distance: doorDistance(b, w.x, w.z) } : nearestDoor(w.x, w.z, 3.2);
+        if (!hit || hit.distance > 3.2) return false;
+        const r = hit.building, d = r.door;
+        createRoom(r); this.active = r; r.room.visible = true;
+        w.x = d.x - d.nx * 1.35; w.z = d.z - d.nz * 1.35; w.y = r.floorY + 0.04; w.vy = 0; w.air = false;
+        return true;
+      },
+      exit(w) {
+        const r = this.active; if (!r || !w) return false;
+        const d = r.door; w.x = d.x + d.nx * 1.8; w.z = d.z + d.nz * 1.8; w.y = G.groundY(w.x, w.z) + 0.04;
+        r.room.visible = false; this.active = null; return true;
+      },
+      key(code, w) { if (code !== 'KeyE') return false; return this.active ? this.exit(w) : this.enter(w); },
+      floorY(w) { return this.active ? { y: this.active.floorY + 0.04, snap: false } : null; },
+      cameraFor(w, pos, look) {
+        const b = this.active; if (!b || !b.obb) return false;
+        const o = b.obb, fx = Math.cos(w.h), fz = Math.sin(w.h), dist = 2.3;
+        let x = w.x - fx * dist, z = w.z - fz * dist, dx = x - o.cx, dz = z - o.cz;
+        const u = G.clamp(dx * o.ux + dz * o.uz, -Math.max(0.45, o.hu - 0.65), Math.max(0.45, o.hu - 0.65));
+        const v = G.clamp(dx * o.vx + dz * o.vz, -Math.max(0.45, o.hv - 0.65), Math.max(0.45, o.hv - 0.65));
+        x = o.cx + o.ux * u + o.vx * v; z = o.cz + o.uz * u + o.vz * v;
+        pos.set(x, Math.min(w.y + 2.3, b.floorY + 2.7), z); look.set(w.x + fx * 1.3, w.y + 1.35, w.z + fz * 1.3); return true;
+      },
+      tryMove(w, nx, nz) {
+        const r = this.active;
+        if (r) {
+          if (pointIn(r, nx, nz)) {
+            const o = r.obb, dx = nx - o.cx, dz = nz - o.cz, u = dx * o.ux + dz * o.uz, v = dx * o.vx + dz * o.vz;
+            if ((r.obstacles || []).some((box) => Math.abs(u - box.u) < box.hu && Math.abs(v - box.v) < box.hv)) return true;
+            w.x = nx; w.z = nz; return true;
+          }
+          if (doorDistance(r, nx, nz) < 1.35) { r.room.visible = false; this.active = null; return false; }
+          return true;
+        }
+        const hit = nearestDoor(nx, nz, 1.35);
+        if (!hit || !pointIn(hit.building, nx, nz)) return false;
+        createRoom(hit.building); this.active = hit.building; hit.building.room.visible = true; w.x = nx; w.z = nz; return true;
+      },
+      update(dt, w) {
+        const x = w ? w.x : NaN, z = w ? w.z : NaN;
+        const candidates = [];
+        if (w) for (const b of nearbyRooms(roomsByCenter, x, z, 42)) {
+          const d2 = (b.cx - x) ** 2 + (b.cz - z) ** 2;
+          if (d2 >= 42 ** 2) continue;
+          let i = candidates.findIndex((v) => d2 < v.d2); if (i < 0) i = candidates.length;
+          if (i < 6) { candidates.splice(i, 0, { b, d2 }); if (candidates.length > 6) candidates.pop(); }
+        }
+        if (this.active && !candidates.some((v) => v.b === this.active)) candidates.unshift({ b: this.active, d2: 0 });
+        const wanted = new Set(candidates.map((v) => v.b));
+        for (const b of wanted) createRoom(b);
+        for (const b of activeRoom.nearby) if (!wanted.has(b)) disposeRoom(b);
+        activeRoom.nearby = wanted;
+        for (const b of wanted) {
+          const d = w ? doorDistance(b, x, z) : Infinity, want = this.active === b || d < 3.0 ? 1 : 0;
+          b.doorOpen += G.clamp(want - (b.doorOpen || 0), -dt * 2.2, dt * 2.2);
+          const e = b.doorOpen * b.doorOpen * (3 - 2 * b.doorOpen);
+          if (b.doorLeaves) for (const leaf of b.doorLeaves) leaf.group.position.x = leaf.side * 0.41 + leaf.side * e * 0.47;
+        }
+      },
+      reset(w) { if (this.active) { this.active.room.visible = false; this.active = null; } if (w) this.update(0, null); },
     };
     out.stats = { roads: roads.length, buildings: D.buildings.length };
     return out;
