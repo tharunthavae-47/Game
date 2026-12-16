@@ -75,9 +75,9 @@
       plateF: 0.44, plateR: 0.8, exhaust: [], wheel: 'silver', caliper: 0x3a3c40, spokes: 14, spokeW: 0.03,
       rails: true, handles: [0.25, -0.85],
       colors: [['Gris Thorium', 0x7d7b86], ['Blanc Banquise', 0xeceeee], ['Noir Perla Nera', 0x0e0f12], ['Bleu Récif', 0x2a4766], ['Rouge Lucifer', 0x8c1216]],
-      phys: { acc: 4.6, vmax: 55.5, grip: 7.2, hbGrip: 1.4, steer: 0.6, yawK: 0.86, roll: 1.6 },
+      phys: { acc: 4.6, vmax: 75.5, grip: 7.2, hbGrip: 1.4, steer: 0.6, yawK: 0.86, roll: 1.6 },
       sound: { pulses: 2, cut: 560, gain: 0.065 },
-      brand: 'citroen', gears: [0, 42, 75, 110, 145, 178, 205], redline: 4800, pops: 0,
+      brand: 'citroen', gears: [0, 50, 80, 110, 145, 178, 205], redline: 8000, pops: 1.5,
     },
    {
   id: 'f30',
