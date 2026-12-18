@@ -157,9 +157,9 @@
   };
   B.reserve = (CB, cellData) => {
     for (let iz = 0; iz < CB.h; iz++) {
-      const wz = CB.z0 + iz + 0.5; if (Math.abs(wz - SITE.z) > 40) continue;
+      const wz = CB.z0 + iz + 0.5; if (Math.abs(wz - SITE.z) > 65) continue;
       for (let ix = 0; ix < CB.w; ix++) {
-        const wx = CB.x0 + ix + 0.5; if (Math.abs(wx - SITE.x) > 40) continue;
+        const wx = CB.x0 + ix + 0.5; if (Math.abs(wx - SITE.x) > 65) continue;
         const [lx, lz] = toLocal(wx, wz);
         if (!inBox(RECT, lx, lz, 1.0) && !inBox(FORECOURT, lx, lz, 1.0) && !inBox({ x0: 48.0, x1: 59.0, z0: -7.0, z1: 3.0 }, lx, lz, 1.0)) continue;
         const i = (iz * CB.w + ix) * 4; cellData[i] = 0; cellData[i + 1] = 0; cellData[i + 2] = 0;
