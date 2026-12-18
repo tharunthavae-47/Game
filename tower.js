@@ -376,8 +376,6 @@
     entrance = { L: mk(), R: mk(), lw };
     entrance.L.position.z = entrance.R.position.z = zc + 0.1;
     setEntrance(0);
-  }
-
     // Überdachung, breite Eingangsstufen und hochwertige Begrünung vor dem Haupteingang.
     part(g, UB, MAT.frame, 1.0, -0.12, -19.65, 9.8, 0.22, 3.0);
     part(g, UB, MAT.stone, 1.0, -0.28, -20.95, 9.4, 0.12, 2.8);
@@ -394,6 +392,8 @@
       part(g, UB, MAT.leaf, x, y0 + 0.85, -19.0, 1.65, 0.72, 1.18, false);
       part(g, UC, MAT.light, x, y0 + 1.55, -19.0, 0.12, 0.24, 0.12, false);
     }
+  }
+
   function setEntrance(o) {
     const e = o * o * (3 - 2 * o), lw = entrance.lw;
     entrance.L.position.x = ENTR.o0 + lw / 2 - e * (lw - 0.1);
@@ -414,17 +414,14 @@
     part(p, UB, asphalt, 30.7, y - 0.02, -2.0, 19.0, 0.12, 33.0, false);
     for (const x of [21.2, 40.2]) part(p, UB, curb, x, y + 0.10, -2.0, 0.22, 0.22, 33.4, false);
     for (const z of [-18.7, 14.7]) part(p, UB, curb, 30.7, y + 0.10, z, 19.2, 0.22, 0.22, false);
-    // Sieben grosszügige Parkfelder, inklusive markiertem barrierefreiem Feld.
-    for (let i = 0; i < 7; i++) {
-      const x = 22.4 + i * 2.65;
+    // Sieben Parkfelder mit gleichmässigem Abstand und klaren Begrenzungslinien.
+    for (let i = 0; i <= 7; i++) {
+      const x = 22.4 + i * 2.5;
       part(p, UB, line, x, y + 0.055, -2.0, 0.055, 0.018, 10.8, false);
-      if (i === 0) {
-        part(p, UB, line, x + 1.25, y + 0.06, -2.0, 2.25, 0.02, 0.055, false);
-        part(p, UB, line, x + 1.25, y + 0.06, 3.25, 2.25, 0.02, 0.055, false);
-        part(p, UB, line, x + 1.25, y + 0.061, -2.0, 0.055, 0.02, 10.8, false);
-      }
     }
-    part(p, UB, line, 31.7, y + 0.055, -2.0, 0.055, 0.018, 10.8, false);
+    // Markierung des ersten Feldes als barrierefreier Parkplatz.
+    part(p, UB, line, 23.65, y + 0.06, -7.4, 2.35, 0.02, 0.055, false);
+    part(p, UB, line, 23.65, y + 0.06, 3.4, 2.35, 0.02, 0.055, false);
     // Kleine Grüninseln und moderne Pollerleuchten.
     for (const z of [-14.8, 10.8]) {
       part(p, UB, green, 30.7, y + 0.02, z, 16.8, 0.08, 1.4, false);
