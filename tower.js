@@ -132,7 +132,7 @@
 
   // ---------- Hooks für den Weltaufbau (world.js) ----------
   B.flatten = (NE, land, render, wet) => {
-    const st = NE.step, nx = NE.nx, nz = NE.nz, pad = 4.6;
+    const st = NE.step, nx = NE.nx, nz = NE.nz, pad = 22.0;
     const cs = [[RECT.x0 - pad, RECT.z0 - pad], [RECT.x1 + pad, RECT.z0 - pad], [RECT.x0 - pad, RECT.z1 + pad], [RECT.x1 + pad, RECT.z1 + pad]].map(([a, b]) => toWorld(a, b));
     const i0 = Math.max(0, Math.floor((Math.min(...cs.map((p) => p[0])) - NE.x0) / st)), i1 = Math.min(nx - 1, Math.ceil((Math.max(...cs.map((p) => p[0])) - NE.x0) / st));
     const j0 = Math.max(0, Math.floor((Math.min(...cs.map((p) => p[1])) - NE.z0) / st)), j1 = Math.min(nz - 1, Math.ceil((Math.max(...cs.map((p) => p[1])) - NE.z0) / st));
@@ -159,7 +159,7 @@
       for (let ix = 0; ix < CB.w; ix++) {
         const wx = CB.x0 + ix + 0.5; if (Math.abs(wx - SITE.x) > 40) continue;
         const [lx, lz] = toLocal(wx, wz);
-        if (!inBox(RECT, lx, lz, 1.0)) continue;
+        if (!inBox(RECT, lx, lz, 1.0) && !inBox({ x0: 21.5, x1: 40.0, z0: -18.5, z1: 14.5 }, lx, lz, 1.0)) continue;
         const i = (iz * CB.w + ix) * 4; cellData[i] = 0; cellData[i + 1] = 0; cellData[i + 2] = 0;
       }
     }
@@ -286,7 +286,7 @@
     root = new T.Group(); root.name = 'Nuraht47Tower'; root.position.set(SITE.x, B.PY, SITE.z); root.rotation.y = ROT; scene.add(root);
     interior = new T.Group(); root.add(interior);
     B.amb = new T.AmbientLight(0xfff0dc, 0); scene.add(B.amb);
-    buildEntrance(); buildLobbyShaft(); buildCab(); buildLiftUI();
+    buildEntrance(); buildForecourt(); buildLobbyShaft(); buildCab(); buildLiftUI();
     const loader = new A.GLTFLoader();
     if (A.DRACOLoader) { const d = new A.DRACOLoader(); d.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/libs/draco/gltf/'); loader.setDRACOLoader(d); }
     loader.load('./models/london_skyscraper.glb', (gltf) => {
@@ -377,10 +377,68 @@
     entrance.L.position.z = entrance.R.position.z = zc + 0.1;
     setEntrance(0);
   }
+
+    // Überdachung, breite Eingangsstufen und hochwertige Begrünung vor dem Haupteingang.
+    part(g, UB, MAT.frame, 1.0, -0.12, -19.65, 9.8, 0.22, 3.0);
+    part(g, UB, MAT.stone, 1.0, -0.28, -20.95, 9.4, 0.12, 2.8);
+    for (const x of [-3.6, 5.6]) {
+      part(g, UB, MAT.frame, x, -1.9, -19.65, 0.22, 3.6, 0.24);
+      part(g, UB, MAT.light, x, -0.28, -19.65, 0.42, 0.08, 0.42, false);
+    }
+    for (let k = 0; k < 3; k++) {
+      part(g, UB, MAT.stone, 1.0, y0 - 0.12 + k * 0.045, -21.35 - k * 0.72, 7.2 + k * 1.2, 0.22, 0.72);
+    }
+    // Pflanztröge mit niedrigen Büschen flankieren den Eingang.
+    for (const x of [-6.2, 8.2]) {
+      part(g, UB, MAT.dark, x, y0 + 0.28, -19.0, 2.0, 0.56, 1.5);
+      part(g, UB, MAT.leaf, x, y0 + 0.85, -19.0, 1.65, 0.72, 1.18, false);
+      part(g, UC, MAT.light, x, y0 + 1.55, -19.0, 0.12, 0.24, 0.12, false);
+    }
   function setEntrance(o) {
     const e = o * o * (3 - 2 * o), lw = entrance.lw;
     entrance.L.position.x = ENTR.o0 + lw / 2 - e * (lw - 0.1);
     entrance.R.position.x = ENTR.o1 - lw / 2 + e * (lw - 0.1);
+  }
+
+
+  // ---------- Vorplatz und Besucherparkplätze rechts neben dem Tower ----------
+  function buildForecourt() {
+    const p = new T.Group(); p.name = 'Nuraht47TowerForecourt'; root.add(p);
+    const y = GROUND + 0.035;
+    const asphalt = std(0x343a40, 0.96), line = std(0xf2f0e9, 0.72), curb = std(0xaaa9a3, 0.88);
+    const green = std(0x426b3d, 0.95), lamp = std(0xffd99a, 0.35, 0, 0xffc56b, 1.4);
+    // Gepflasterter Vorplatz und Zufahrt verbinden die Lobby mit dem Parkplatz.
+    part(p, UB, MAT.stone, 1.0, y, -22.8, 17.5, 0.12, 7.8, false);
+    part(p, UB, asphalt, 19.0, y - 0.015, -5.0, 13.0, 0.10, 27.0, false);
+    // Parkplatzfläche mit sauber eingefassten Rändern.
+    part(p, UB, asphalt, 30.7, y - 0.02, -2.0, 19.0, 0.12, 33.0, false);
+    for (const x of [21.2, 40.2]) part(p, UB, curb, x, y + 0.10, -2.0, 0.22, 0.22, 33.4, false);
+    for (const z of [-18.7, 14.7]) part(p, UB, curb, 30.7, y + 0.10, z, 19.2, 0.22, 0.22, false);
+    // Sieben grosszügige Parkfelder, inklusive markiertem barrierefreiem Feld.
+    for (let i = 0; i < 7; i++) {
+      const x = 22.4 + i * 2.65;
+      part(p, UB, line, x, y + 0.055, -2.0, 0.055, 0.018, 10.8, false);
+      if (i === 0) {
+        part(p, UB, line, x + 1.25, y + 0.06, -2.0, 2.25, 0.02, 0.055, false);
+        part(p, UB, line, x + 1.25, y + 0.06, 3.25, 2.25, 0.02, 0.055, false);
+        part(p, UB, line, x + 1.25, y + 0.061, -2.0, 0.055, 0.02, 10.8, false);
+      }
+    }
+    part(p, UB, line, 31.7, y + 0.055, -2.0, 0.055, 0.018, 10.8, false);
+    // Kleine Grüninseln und moderne Pollerleuchten.
+    for (const z of [-14.8, 10.8]) {
+      part(p, UB, green, 30.7, y + 0.02, z, 16.8, 0.08, 1.4, false);
+      for (const x of [24.5, 30.5, 36.5]) part(p, UP, MAT.leaf, x, y + 0.68, z, 0.85, 1.15, 0.85, false);
+    }
+    for (const x of [22.0, 39.2]) {
+      part(p, UC, MAT.frame, x, y + 2.0, -17.0, 0.16, 4.0, 0.16, false);
+      part(p, UC, lamp, x, y + 4.05, -17.0, 0.42, 0.32, 0.42, false);
+    }
+    // Dezente Wegbeleuchtung entlang des Zugangs.
+    for (const x of [-7.0, 9.0]) {
+      part(p, UC, MAT.frame, x, y + 0.72, -23.0, 0.12, 1.44, 0.12, false);
+      part(p, UC, lamp, x, y + 1.48, -23.0, 0.28, 0.18, 0.28, false);
+    }
   }
 
   // ---------- Aufzug ----------
