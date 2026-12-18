@@ -9,6 +9,7 @@
   const SITE = { x: 628, z: 96 };
   const RECT = { x0: -17.4, x1: 20.1, z0: -26.2, z1: 17.3 };
   const RECT_W = { x0: RECT.x0 - 1.2, x1: RECT.x1 + 1.2, z0: RECT.z0 - 1.2, z1: RECT.z1 + 1.2 };
+  const FORECOURT = { x0: 18.0, x1: 50.0, z0: -20.0, z1: 16.0 };
   const GROUND = -4.13;
   const FLOORS = [7.05, 11.4, 15.8, 20.2, 24.55, 28.95, 33.35, 37.7, 42.1, 46.5, 50.85, 55.25, 59.65, 64.0, 68.4, 72.8,
     77.2, 81.55, 85.95, 90.35, 94.75, 99.15, 103.5, 107.85, 112.15, 116.5, 120.75, 125.05, 129.35, 133.6, 137.9, 142.3];
@@ -133,11 +134,12 @@
   // ---------- Hooks für den Weltaufbau (world.js) ----------
   B.flatten = (NE, land, render, wet) => {
     const st = NE.step, nx = NE.nx, nz = NE.nz, pad = 22.0;
-    const cs = [[RECT.x0 - pad, RECT.z0 - pad], [RECT.x1 + pad, RECT.z0 - pad], [RECT.x0 - pad, RECT.z1 + pad], [RECT.x1 + pad, RECT.z1 + pad]].map(([a, b]) => toWorld(a, b));
+    const cs = [RECT, FORECOURT].flatMap((r) => [[r.x0 - pad, r.z0 - pad], [r.x1 + pad, r.z0 - pad], [r.x0 - pad, r.z1 + pad], [r.x1 + pad, r.z1 + pad]]).map(([a, b]) => toWorld(a, b));
     const i0 = Math.max(0, Math.floor((Math.min(...cs.map((p) => p[0])) - NE.x0) / st)), i1 = Math.min(nx - 1, Math.ceil((Math.max(...cs.map((p) => p[0])) - NE.x0) / st));
     const j0 = Math.max(0, Math.floor((Math.min(...cs.map((p) => p[1])) - NE.z0) / st)), j1 = Math.min(nz - 1, Math.ceil((Math.max(...cs.map((p) => p[1])) - NE.z0) / st));
     let sum = 0, cnt = 0;
-    const dOut = (lx, lz) => Math.hypot(Math.max(RECT.x0 - lx, 0, lx - RECT.x1), Math.max(RECT.z0 - lz, 0, lz - RECT.z1));
+    const rectDist = (r, lx, lz) => Math.hypot(Math.max(r.x0 - lx, 0, lx - r.x1), Math.max(r.z0 - lz, 0, lz - r.z1));
+    const dOut = (lx, lz) => Math.min(rectDist(RECT, lx, lz), rectDist(FORECOURT, lx, lz));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const k = j * nx + i, [lx, lz] = toLocal(NE.x0 + i * st, NE.z0 + j * st);
       if (!wet[k] && dOut(lx, lz) === 0) { sum += render[k]; cnt++; }
@@ -159,7 +161,7 @@
       for (let ix = 0; ix < CB.w; ix++) {
         const wx = CB.x0 + ix + 0.5; if (Math.abs(wx - SITE.x) > 40) continue;
         const [lx, lz] = toLocal(wx, wz);
-        if (!inBox(RECT, lx, lz, 1.0) && !inBox({ x0: 21.5, x1: 40.0, z0: -18.5, z1: 14.5 }, lx, lz, 1.0)) continue;
+        if (!inBox(RECT, lx, lz, 1.0) && !inBox(FORECOURT, lx, lz, 1.0) && !inBox({ x0: 48.0, x1: 59.0, z0: -7.0, z1: 3.0 }, lx, lz, 1.0)) continue;
         const i = (iz * CB.w + ix) * 4; cellData[i] = 0; cellData[i + 1] = 0; cellData[i + 2] = 0;
       }
     }
@@ -404,15 +406,20 @@
   // ---------- Vorplatz und Besucherparkplätze rechts neben dem Tower ----------
   function buildForecourt() {
     const p = new T.Group(); p.name = 'Nuraht47TowerForecourt'; root.add(p);
-    const y = GROUND + 0.035;
+    // Oberkante der Fahrflächen liegt praktisch auf Geländeniveau (B.base).
+    const y = GROUND - 0.155;
     const asphalt = std(0x343a40, 0.96), line = std(0xf2f0e9, 0.72), curb = std(0xaaa9a3, 0.88);
     const green = std(0x426b3d, 0.95), lamp = std(0xffd99a, 0.35, 0, 0xffc56b, 1.4);
     // Gepflasterter Vorplatz und Zufahrt verbinden die Lobby mit dem Parkplatz.
     part(p, UB, MAT.stone, 1.0, y, -22.8, 17.5, 0.12, 7.8, false);
     part(p, UB, asphalt, 19.0, y - 0.015, -5.0, 13.0, 0.10, 27.0, false);
-    // Parkplatzfläche mit sauber eingefassten Rändern.
+    // Parkplatzfläche und ebenerdige Zufahrt von der Aussenseite.
     part(p, UB, asphalt, 30.7, y - 0.02, -2.0, 19.0, 0.12, 33.0, false);
-    for (const x of [21.2, 40.2]) part(p, UB, curb, x, y + 0.10, -2.0, 0.22, 0.22, 33.4, false);
+    part(p, UB, asphalt, 44.8, y - 0.02, -2.0, 10.0, 0.12, 9.0, false);
+    // Bordsteine seitlich; an der Ostseite bleibt die Einfahrt bewusst offen.
+    part(p, UB, curb, 21.2, y + 0.10, -2.0, 0.22, 0.22, 33.4, false);
+    part(p, UB, curb, 40.2, y + 0.10, -13.0, 0.22, 0.22, 11.0, false);
+    part(p, UB, curb, 40.2, y + 0.10, 8.0, 0.22, 0.22, 13.0, false);
     for (const z of [-18.7, 14.7]) part(p, UB, curb, 30.7, y + 0.10, z, 19.2, 0.22, 0.22, false);
     // Sieben Parkfelder mit gleichmässigem Abstand und klaren Begrenzungslinien.
     for (let i = 0; i <= 7; i++) {
@@ -422,6 +429,9 @@
     // Markierung des ersten Feldes als barrierefreier Parkplatz.
     part(p, UB, line, 23.65, y + 0.06, -7.4, 2.35, 0.02, 0.055, false);
     part(p, UB, line, 23.65, y + 0.06, 3.4, 2.35, 0.02, 0.055, false);
+    // Separater, ebener Fussweg vom Parkplatz bis direkt zum Haupteingang.
+    part(p, UB, MAT.stone, 20.0, y + 0.005, -10.6, 2.2, 0.10, 16.8, false);
+    part(p, UB, MAT.stone, 10.0, y + 0.005, -19.0, 18.0, 0.10, 2.2, false);
     // Kleine Grüninseln und moderne Pollerleuchten.
     for (const z of [-14.8, 10.8]) {
       part(p, UB, green, 30.7, y + 0.02, z, 16.8, 0.08, 1.4, false);
