@@ -382,30 +382,34 @@
     return (MAT.camoTex = t);
   }
 
-  function paintBumpTexture() {
-    if (MAT.paintBump) return MAT.paintBump;
-    const N = 256, c = G.canvas(N, N), x = c.getContext('2d'), img = x.createImageData(N, N);
-    let seed = 4711;
+  // Metallic paint: each texel is a tiny randomly tilted aluminium flake. The
+  // flakes perturb the base layer only; the clear coat keeps the smooth
+  // geometric normal, which is what gives real car paint its depth.
+  function paintFlakeNormal() {
+    if (MAT.paintFlakes) return MAT.paintFlakes;
+    const N = 512, c = G.canvas(N, N), x = c.getContext('2d'), img = x.createImageData(N, N);
+    let seed = 90210;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
     for (let i = 0; i < N * N; i++) {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      const grain = 126 + ((seed >>> 24) - 128) * 0.42;
-      const p = i * 4, v = G.clamp(grain, 0, 255);
-      img.data[p] = img.data[p + 1] = img.data[p + 2] = v; img.data[p + 3] = 255;
+      const a = rnd() * Math.PI * 2, tilt = Math.pow(rnd(), 2) * 0.55;
+      const nx = Math.cos(a) * tilt, ny = Math.sin(a) * tilt, nz = Math.sqrt(1 - tilt * tilt), p = i * 4;
+      img.data[p] = (nx * 0.5 + 0.5) * 255; img.data[p + 1] = (ny * 0.5 + 0.5) * 255; img.data[p + 2] = (nz * 0.5 + 0.5) * 255; img.data[p + 3] = 255;
     }
     x.putImageData(img, 0, 0);
     const tex = new T.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(3, 3);
+    tex.colorSpace = T.NoColorSpace;
+    tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.repeat.set(6, 6);
     tex.generateMipmaps = true; tex.minFilter = T.LinearMipmapLinearFilter;
-    tex.magFilter = T.LinearFilter; tex.anisotropy = 8;
-    return (MAT.paintBump = tex);
+    tex.magFilter = T.LinearFilter; tex.anisotropy = G.maxAniso || 8;
+    return (MAT.paintFlakes = tex);
   }
   G.paintMat = (hex, kind) => {
-    if (kind === 'camo') return new T.MeshStandardMaterial({ map: camoTexture(), roughness: 0.84, metalness: 0.04, side: T.DoubleSide });
-    if (kind === 'matte') return new T.MeshStandardMaterial({ color: hex, roughness: 0.78, metalness: 0.08, side: T.DoubleSide });
+    if (kind === 'camo') { const camo = camoTexture(); return G.pbr(new T.MeshStandardMaterial({ map: camo, roughness: 0.84, metalness: 0.04, side: T.DoubleSide }), camo, { strength: 1.5, normal: 0.4, rough: [0.75, 0.95], ao: 0.5 }); }
+    if (kind === 'matte') return new T.MeshPhysicalMaterial({ color: hex, roughness: 0.62, metalness: 0.15, normalMap: paintFlakeNormal(), normalScale: new T.Vector2(0.12, 0.12), sheen: 0.25, sheenRoughness: 0.8, sheenColor: 0xffffff, side: T.DoubleSide });
     return new T.MeshPhysicalMaterial({
-      color: hex, metalness: 0.72, roughness: 0.23,
-      bumpMap: paintBumpTexture(), bumpScale: 0.014,
-      clearcoat: 1, clearcoatRoughness: 0.018,
+      color: hex, metalness: 0.78, roughness: 0.3,
+      normalMap: paintFlakeNormal(), normalScale: new T.Vector2(0.35, 0.35),
+      clearcoat: 1, clearcoatRoughness: 0.02,
       envMapIntensity: 1.35, side: T.DoubleSide
     });
   };
@@ -798,6 +802,7 @@
     if (entry) return entry;
     entry = GLB[S.glb] = { prep: null, waiting: [] };
     new window.ADDONS.GLTFLoader(G.manager).load(S.glb, (gltf) => {
+      G.pbrScene(gltf.scene, { skip: /paint|light|glass|lens|window|winsows|badge|plate/i, envMapIntensity: 1.2, normal: 0.5 });
       entry.prep = prepareGlb(S, gltf);
       for (const car of entry.waiting) assembleGlb(car, entry.prep);
       entry.waiting.length = 0;

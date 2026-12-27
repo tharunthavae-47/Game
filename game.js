@@ -135,8 +135,9 @@
     for (const x of [-0.16,0.16]) { const shoe = new T.Mesh(new T.BoxGeometry(0.22,0.12,0.34), shoes); shoe.position.set(x,0.08,0.08); shoe.castShadow=true; body.add(shoe); }
     scene.add(walker.root); walker.root.visible = false;
   }
-  new A.GLTFLoader().load(CHARACTER.glb, (gltf) => {
+  new A.GLTFLoader().register(G.specGlossPlugin).load(CHARACTER.glb, (gltf) => {
     const model = gltf.scene;
+    G.pbrScene(model, { envMapIntensity: 1, ao: 0.7 });
     model.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.isSkinnedMesh) o.frustumCulled = false; } });
     const holder = new T.Group(); holder.rotation.y = CHARACTER.yaw; holder.add(model);
     model.updateMatrixWorld(true);

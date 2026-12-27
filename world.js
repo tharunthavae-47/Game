@@ -321,6 +321,10 @@
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(new T.BufferAttribute(idx, 1)); g.computeVertexNormals();
       const detail = G.tex('grass.jpg');
       const mat = new T.MeshStandardMaterial({ map: tex, roughness: 0.96 });
+      // Terrain UVs span the whole DEM, so the grass relief map is repeated to
+      // match the shader's world-space detail scale (vWXZ * 0.22).
+      const terrainRepeat = new T.Vector2((nx - 1) * NE.step * 0.22, (nz - 1) * NE.step * 0.22);
+      G.pbr(mat, detail, { strength: 5, normal: 0.9, rough: [0.78, 1], ao: 0.9, repeat: terrainRepeat, size: 512 });
       mat.onBeforeCompile = (sh) => {
         sh.uniforms.detailMap = { value: detail };
         sh.vertexShader = 'varying vec2 vWXZ;\nvarying float vUp;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWXZ = (modelMatrix * vec4(transformed, 1.0)).xz;\nvUp = normalize(mat3(modelMatrix) * objectNormal).y;');
@@ -494,6 +498,11 @@
       name: 'conc', color: 0x9d9a93, map: G.tex('sidewalk.jpg'), bumpMap: concreteBump, bumpScale: 0.05,
       roughness: 0.92, metalness: 0, vertexColors: true, side: T.DoubleSide
     }));
+    G.pbr(asph, asph.map, { strength: 5, normal: 0.9, rough: [0.62, 0.96], roughDir: 1, ao: 1 });
+    G.pbr(side, side.map, { strength: 4, normal: 0.8, rough: [0.7, 0.97], ao: 1 });
+    G.pbr(cobble, cobble.map, { strength: 7, normal: 1.2, rough: [0.55, 0.95], ao: 1.2 });
+    G.pbr(curb, curb.map, { strength: 4, normal: 0.6, rough: [0.7, 0.95], ao: 0.8 });
+    G.pbr(conc, conc.map, { strength: 4, normal: 0.7, rough: [0.72, 0.97], ao: 0.9 });
     const roadMats = { asph, bridgeAsph, side, cobble, wood, mark, curb, conc };
     const RB = bucketMap();
     const KB = bucketMap();
@@ -755,8 +764,17 @@
       detail: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.12, side: T.DoubleSide }),
       // Stone trim: socles, cornices, floor bands, chimneys and rooftop plant.
       trim: G.antiTile(new T.MeshStandardMaterial({ name: 'trim', map: concreteTexture, bumpMap: concreteTexture, bumpScale: 0.03, vertexColors: true, roughness: 0.88, side: T.DoubleSide })),
-      metal: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.55, side: T.DoubleSide }),
-    };
+    metal: new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.55, side: T.DoubleSide }),
+  };
+  // Dark facade pixels are window glass: they get low roughness so the sky
+  // reflects in them, while plaster and stone stay matte.
+  G.pbr(facM.old, oldFacade, { strength: 3, normal: 0.8, rough: [0.18, 0.92], roughDir: 1, ao: 1 });
+  G.pbr(facM.classic, classicFacade, { strength: 3, normal: 0.8, rough: [0.15, 0.9], roughDir: 1, ao: 1 });
+  G.pbr(facM.modern, modernFacade, { strength: 2.5, normal: 0.6, rough: [0.08, 0.7], roughDir: 1, ao: 0.9 });
+  G.pbr(facM.shop, shopFacade, { strength: 2.5, normal: 0.6, rough: [0.1, 0.75], roughDir: 1, ao: 0.9 });
+  G.pbr(facM.roof, roofTexture, { strength: 6, normal: 1, rough: [0.6, 0.95], ao: 1.2 });
+  G.pbr(facM.flat, concreteTexture, { strength: 4, normal: 0.7, rough: [0.75, 0.97], ao: 1 });
+  G.pbr(facM.trim, concreteTexture, { strength: 4, normal: 0.7, rough: [0.7, 0.95], ao: 1 });
     for (const k of ['old', 'classic', 'modern', 'shop']) facM[k].emissiveMap = null;
     const PAL = {
       old: [0xf3e9d2, 0xefd9a8, 0xe8c39a, 0xf2d5c4, 0xdfe6e3, 0xf4f1ea, 0xe9d8b0, 0xd9b99b, 0xc9d6c1, 0xf0c9a8],
