@@ -292,7 +292,7 @@
     const loader = new A.GLTFLoader();
     if (A.DRACOLoader) { const d = new A.DRACOLoader(); d.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/libs/draco/gltf/'); loader.setDRACOLoader(d); }
     loader.load('./models/london_skyscraper.glb', (gltf) => {
-      try { prepModel(gltf.scene); B.ready = true; }
+      try { G.pbrScene(gltf.scene, { skip: /Glass|Flare|Blinds|Curtains|Interior_Top|Furniture/, envMapIntensity: 1.1, normal: 0.5 }); prepModel(gltf.scene); B.ready = true; }
       catch (e) { console.error('Lakeside Tower konnte nicht vorbereitet werden:', e); }
     }, undefined, (err) => console.error('Lakeside Tower konnte nicht geladen werden:', err));
   };
